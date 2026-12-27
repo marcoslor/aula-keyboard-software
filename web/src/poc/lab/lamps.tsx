@@ -24,6 +24,14 @@ export interface Choice {
   pick(): void;
   sample?: () => Draft | Live;
   art: ReactNode;
+  /** What a scene does with each light. */
+  parts?: Part[];
+}
+export interface Part {
+  id: LampId;
+  name: string;
+  now: string;
+  art: ReactNode;
 }
 export interface Dial {
   value: number;
@@ -199,6 +207,13 @@ export function useLamps(): Lamp[] {
 
   const look = lookOf(draft);
   const here = live ? undefined : [...own, ...made].find((x) => x.look === look);
+  const partsOf = (d: Draft): Part[] => [
+    { id: 'keys', name: 'Keys', now: d.config.effect ? lookName({ ...s, draft: d }) : 'Off', art: null },
+    ...stripsOf(model).map((id): Part => {
+      const strip = d.config.strip(id);
+      return { id, name: model.strips[id]!, now: strip.brightness ? STRIP_MODES[strip.mode].name : 'Off', art: <StripLight dots strip={strip} /> };
+    }),
+  ];
   const looks: Lamp = {
     id: 'looks',
     name: 'Scenes',
@@ -218,6 +233,7 @@ export function useLamps(): Lamp[] {
           stopShow();
           edit((d) => withLook(d, x.draft));
         },
+        parts: partsOf(x.draft),
         sample: () => withLook(draft, x.draft),
         art: <EffectLight dots model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
       })),

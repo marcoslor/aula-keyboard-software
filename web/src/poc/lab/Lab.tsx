@@ -51,7 +51,7 @@ export function Lab() {
         <Board dim={dim} insets={box} />
         <div className="frame">
           <div className="slot" ref={slot} />
-          <List colors={raised} />
+          <List colors={raised} stage={stage} />
           <div className="top">
             <HistoryMenu />
             <KeyboardMenu dim={dim} />
