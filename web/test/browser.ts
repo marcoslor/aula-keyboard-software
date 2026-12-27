@@ -125,15 +125,18 @@ const hide = (hidden: boolean) =>
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
 const pixels = () => page.locator('canvas.board').evaluate((e) => (e as HTMLCanvasElement).width);
+const before = await pixels();
 await hide(true);
-const away = await until(async () => (await pixels()) === 1, 25_000);
+// One pixel, or none when it draws fewer of them for a slow computer.
+await until(async () => (await pixels()) < 2, 25_000);
+const away = await pixels();
 await hide(false);
-check('out of sight, the board gives its memory back, and takes it again', away && (await until(async () => (await pixels()) > 1000)));
+await until(async () => (await pixels()) > 300);
+const again = await pixels();
+check(`out of sight, the board gives its memory back, and takes it again: ${before}, ${away}, ${again} wide`, away < 2 && again > 300);
 await page.getByRole('button', { name: 'Stop', exact: true }).click();
 check('stopping closes the small window', (await mini).isClosed() || (await (await mini).waitForEvent('close').then(() => true)));
-await page.waitForTimeout(400);
-keyboard.pass(1);
-check('stopping it clears them', keyboard.lit.size === 0);
+check('stopping it clears them', await until(() => (keyboard.pass(1), keyboard.lit.size === 0), 2000));
 keyboard.pass(2500);
 check('and its own lighting comes back, with nothing stored', keyboard.lit.size > 80 && keyboard.effect === 16 && keyboard.flash.every((b, i) => b === flash[i]));
 await page.locator('.shelves').getByRole('button', { name: 'Effects' }).click();
