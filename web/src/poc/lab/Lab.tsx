@@ -11,6 +11,7 @@ import { KeyboardMenu } from '@/ui/KeyboardMenu';
 import { Mini } from '@/ui/Mini';
 import { RemovedNote } from '@/ui/Owned';
 import { ProfileMenu } from '@/ui/ProfileMenu';
+import { Readout } from '@/ui/Readout';
 import { SaveBar } from '@/ui/SaveBar';
 import { useSession } from '@/ui/session';
 import { fadeAcross, fadeDown, fadeUp } from './dither';
@@ -102,6 +103,12 @@ export function Lab() {
     <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': COLORWAYS[colorway].dim.field } as CSSProperties}>
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
+        {/* What's in hand, as wide as the keyboard and standing behind its back edge. */}
+        {!tall && (
+          <div className="behind" style={{ left: box.left, right: box.right, top: box.top, bottom: box.bottom }}>
+            <Readout always />
+          </div>
+        )}
         <Board dim={dim} insets={box} free={close} />
         <h1 className="sr-only">AULA keyboard software</h1>
         <div className="frame" inert={saving}>
