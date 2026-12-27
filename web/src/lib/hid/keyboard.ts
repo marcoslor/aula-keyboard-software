@@ -25,9 +25,10 @@ import {
   encodeMatrix,
   macrosLength,
   type Macro,
+  type Picture,
   type RGB,
 } from './protocol';
-import { AsleepError, BLUETOOTH_READS, BluetoothTransport, HidError, WiredTransport, WirelessTransport, type Transport, type TransportOptions } from './transport';
+import { AsleepError, BLUETOOTH_READS, BluetoothTransport, HidError, WiredTransport, WirelessTransport, type Transport, type TransportOptions, type Wait } from './transport';
 
 export const WIRELESS_ID = { vendorId: 0x3554, productId: 0xfa09 };
 export const BLUETOOTH_ID = { vendorId: 0x3554, productId: 0xfa07 };
@@ -312,6 +313,14 @@ export class Keyboard {
       const keys = block && decodeMatrix(block);
       if (!keys || (id === 0 && keys.size === 0)) return null;
       return { layers: now.layers.map((l, i) => (i === id ? keys : l)) };
+    });
+  }
+
+  /** Lights the keys with a picture, in between everything else. */
+  show(picture: Picture, wait: Wait): Promise<void> {
+    return this.exclusive(async () => {
+      await this.recognise();
+      if (!this.closed) await this.transport.show(picture, wait);
     });
   }
 

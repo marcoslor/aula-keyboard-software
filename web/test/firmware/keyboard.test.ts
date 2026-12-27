@@ -7,7 +7,7 @@
 import { expect, test } from 'bun:test';
 import { macroCode } from '@/lib/actions';
 import { Keyboard } from '@/lib/hid/keyboard';
-import { CMD, EFFECT_PER_KEY, STRIP, buildFrame, encodeMatrix, packetize, type Macro, type RGB } from '@/lib/hid/protocol';
+import { CMD, EFFECT_PER_KEY, STRIP, buildFrame, encodeMatrix, packetize, picturePackets, type Macro, type RGB } from '@/lib/hid/protocol';
 import { WirelessTransport } from '@/lib/hid/transport';
 import { MODELS } from '@/lib/models';
 import { assign, changesBetween, draftFromSnapshot, editConfig, factoryDraft, type Draft } from '@/state/draft';
@@ -123,4 +123,46 @@ test('a damaged packet is turned down and changes nothing', () => {
   const packet = buildFrame(CMD.setConfig, 1, 0, 0, new Uint8Array(14).fill(1));
   expect(firmware.exchange(packet, 0x55)).not.toContainEqual(packet);
   expect(firmware.flash).toEqual(before);
+});
+
+const now = async () => {};
+
+test('a picture lights exactly its keys, and stores nothing', async () => {
+  const firmware = new FirmwareKeyboard(image);
+  await save(firmware, (d) => editConfig(d, (c) => (c.effect = 7)));
+  const before = firmware.flash.slice();
+  const picture = new Map<number, RGB>(F87.keys.map((k, i) => [k.index, [40 + (i % 12) * 16, 255, i % 3]]));
+  await talk(firmware).show(picture, now);
+  firmware.pass(1);
+  expect(firmware.lit).toEqual(picture);
+  // The next one replaces it whole.
+  await talk(firmware).show(new Map([[33, [9, 8, 7]]]), now);
+  firmware.pass(1);
+  expect(firmware.lit).toEqual(new Map([[33, [9, 8, 7]]]));
+  await talk(firmware).show(new Map(), now);
+  firmware.pass(1);
+  expect(firmware.lit.size).toBe(0);
+  expect(firmware.flash).toEqual(before);
+});
+
+test('two seconds after the last picture its own lighting is back', async () => {
+  const firmware = new FirmwareKeyboard(image);
+  await save(firmware, (d) => editConfig(d, (c) => (c.effect = 16)));
+  const picture = new Map<number, RGB>([[33, [255, 0, 0]]]);
+  await talk(firmware).show(picture, now);
+  firmware.pass(1500);
+  expect(firmware.lit).toEqual(picture);
+  firmware.pass(1000);
+  expect(firmware.lit.size).toBeGreaterThan(80);
+  expect(firmware.effect).toBe(16);
+});
+
+test('a picture with a packet missing is not shown', () => {
+  const firmware = new FirmwareKeyboard(image);
+  const shown = new Map<number, RGB>([[5, [1, 2, 3]]]);
+  picturePackets(shown).forEach((p) => firmware.exchange(p));
+  const broken = picturePackets(new Map<number, RGB>(F87.keys.map((k, i) => [k.index, [i + 1, 0, 0]] as const).slice(0, 30)));
+  broken.filter((_, i) => i !== 3).forEach((p) => firmware.exchange(p));
+  firmware.pass(1);
+  expect(firmware.lit).toEqual(shown);
 });

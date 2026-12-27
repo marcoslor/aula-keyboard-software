@@ -5,6 +5,7 @@ import { effectInfo } from '@/lib/effects';
 import { EFFECT_PER_KEY, type RGB } from '@/lib/hid/protocol';
 import { MODELS } from '@/lib/models';
 import { paintsOf } from '@/lib/paints';
+import { showName } from '@/lib/shows';
 import { editConfig } from '@/state/draft';
 import { isPainting, levelsOf, paintIn, useStore } from '@/state/store';
 import { rgbToHex } from './color';
@@ -22,7 +23,7 @@ const MOST_USED = 16;
 
 /** Paint to choose: people's own first, then the ready-made. Beside it, the colours for the one in use. */
 export function PaintShelf() {
-  const { draft, paints, usePaint: take, addPaint, renamePaint, deletePaint } = useStore();
+  const { draft, live, paints, usePaint: take, addPaint, renamePaint, deletePaint } = useStore();
   const painting = useStore(isPainting);
   const tone = useTone();
   const now = useMemo(() => paintIn(draft, paints, tone), [draft, paints, tone]);
@@ -64,7 +65,7 @@ export function PaintShelf() {
         {painting ? (
           <Colours />
         ) : (
-          <p className="note">{draft.config.effect ? `Your keys run ${effectInfo(draft.config.effect).name}.` : 'Your key lights are off.'} Pick a paint to use it instead.</p>
+          <p className="note">{live ? `Your keys play ${showName(live.id)}.` : draft.config.effect ? `Your keys run ${effectInfo(draft.config.effect).name}.` : 'Your key lights are off.'} Pick a paint to use it instead.</p>
         )}
       </div>
     </>

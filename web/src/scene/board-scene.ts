@@ -6,6 +6,7 @@ import type { Colorway } from '@/lib/colorways';
 import { GhostTyper, STRIP_LEDS, StripSim, effectInfo, stripMoves, type Lighting, type StripShow } from '@/lib/effects';
 import type { StripId } from '@/lib/hid/protocol';
 import { MODELS, stripsOf, type Model, type ModelId } from '@/lib/models';
+import type { Playing } from '@/lib/shows';
 import { light, lightOnScreen, type Tone } from '@/lib/tone';
 import { Body, SLOTS, hasBars, type Pose, type Rect } from './body';
 import { HOP, MOVE, REPRINT, SWAP, capAt, capGone, closed, coming, fading, going, mix, reshaped, rising, type CapAt, type Plan } from './flight';
@@ -37,7 +38,6 @@ const FRONT_POSES: Partial<Record<View, Pose>> = {
   work: whole(0, 0.98),
 };
 
-/** The badge on the F87, under Page Down. */
 /** The board turns about this point. */
 const MIDDLE = new THREE.Vector3(0, -0.2, 0);
 
@@ -48,6 +48,8 @@ export interface SceneState {
   dim: boolean;
   view: View;
   lighting: Lighting;
+  /** An animation from the computer, in place of the keyboard's own lighting. */
+  show: Playing | null;
   /** What the LEDs' levels look like. */
   tone: Tone;
   strips: Record<StripId, StripShow>;
@@ -329,7 +331,7 @@ export class BoardScene {
   /** Keys may still be on their way. */
   private keysBusy = true;
   /** The light last drawn: which picture of the simulation, on which switches. */
-  private shown = { version: -1, tone: null as Tone | null };
+  private shown = { version: -1, tone: null as Tone | null, by: null as Playing | null };
   /** The strips changed since the last picture, and when that was. */
   private stripsDue = false;
   private drawnAt = 0;
@@ -469,7 +471,7 @@ export class BoardScene {
     if (down) {
       if (this.held.has(index)) return;
       this.held.add(index);
-      this.body.sim.press(index);
+      (this.state?.show ?? this.body.sim).press(index);
       this.typist.hush();
     } else {
       this.held.delete(index);
@@ -819,7 +821,7 @@ export class BoardScene {
     moving = this.stepKeys(dt) || moving;
     moving = this.stepCamera(dt) || moving;
     moving = this.stepRoom(dt) || moving;
-    if (moving || lights || this.dirty || (this.stripsDue && now - this.drawnAt >= (this.body.sim.still ? STRIPS_WAIT.alone : STRIPS_WAIT.along))) this.draw(now);
+    if (moving || lights || this.dirty || (this.stripsDue && now - this.drawnAt >= (this.body.sim.still && !this.state.show ? STRIPS_WAIT.alone : STRIPS_WAIT.along))) this.draw(now);
     if (moving || this.stripsDue || this.playing()) this.frame = requestAnimationFrame(this.tick);
   };
 
@@ -833,15 +835,15 @@ export class BoardScene {
 
   /** Whether the lights go on changing by themselves. */
   private playing(): boolean {
-    const { strips, model } = this.state!;
-    return !this.body.sim.still || stripsOf(model).some((id) => stripMoves(strips[id]));
+    const { strips, model, show } = this.state!;
+    return show !== null || !this.body.sim.still || stripsOf(model).some((id) => stripMoves(strips[id]));
   }
 
   private stepLights(dt: number): boolean {
     const { body, flight, lamp } = this;
-    const { lighting, tone } = this.state!;
+    const { lighting, tone, show } = this.state!;
     const { sim, ledData } = body;
-    if (effectInfo(lighting.effect).reactive && !this.calm && !flight) {
+    if (!show && effectInfo(lighting.effect).reactive && !this.calm && !flight) {
       const ghost = this.typist.step(dt, lighting.effect);
       if (ghost !== null) {
         this.ghosts.set(ghost, 0.11);
@@ -849,10 +851,14 @@ export class BoardScene {
         sim.press(ghost);
       }
     }
-    const rgb = sim.step(this.calm ? dt * 0.3 : dt, lighting);
+    const pace = this.calm ? dt * 0.3 : dt;
+    // The animation is laid out for the board that is coming, and both of them have it.
+    if (show) show.step(pace);
+    else sim.step(pace, lighting);
+    const { out: rgb, version } = show ?? sim;
     if (this.stepStrips(dt)) this.stripsDue = true;
-    if (!flight && this.shown.version === sim.version && this.shown.tone === tone) return false;
-    this.shown = { version: sim.version, tone };
+    if (!flight && this.shown.version === version && this.shown.tone === tone && this.shown.by === show) return false;
+    this.shown = { version, tone, by: show };
 
     let changed = false;
     for (let i = 0; i < body.model.keys.length; i++) {

@@ -9,7 +9,7 @@ import { NewTile, OwnTile, Tile } from './Tile';
 
 /** All of the lighting together: the keys and the strips. */
 export function Looks() {
-  const { draft, edit, scene, set, addLook, useLook: take, updateLook, renameLook, deleteLook } = useStore();
+  const { draft, edit, stopShow, scene, set, addLook, useLook: take, updateLook, renameLook, deleteLook } = useStore();
   const { own, made } = useScenes();
   const [fresh, setFresh] = useState<string | null>(null);
   const here = lookOf(draft);
@@ -54,7 +54,7 @@ export function Looks() {
         </div>
         <div className="tiles-big scroll">
           {made.map((l, i) => (
-            <Tile key={l.id} name={l.name} on={l === now} onClick={() => (set({ scene: null }), edit((d) => withLook(d, l.draft)))} onTry={() => withLook(draft, l.draft)}>
+            <Tile key={l.id} name={l.name} on={l === now} onClick={() => (set({ scene: null }), stopShow(), edit((d) => withLook(d, l.draft)))} onTry={() => withLook(draft, l.draft)}>
               <ScenePreview draft={l.draft} seed={i + 60} />
             </Tile>
           ))}

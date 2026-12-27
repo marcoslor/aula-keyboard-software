@@ -13,8 +13,11 @@ import {
   packetize,
   parseFrame,
   parseNotification,
+  picturePackets,
+  wiredPicture,
   type Notification,
   type ParsedFrame,
+  type Picture,
 } from './protocol';
 
 /** The part of HIDDevice we use, so tests can stand in for a keyboard. */
@@ -53,9 +56,13 @@ export interface Transport {
   readonly kind: Link;
   read(cmd: number, arg: number, size: number, attempts?: number): Promise<Uint8Array>;
   write(cmd: number, arg: number, block: Uint8Array, onSent?: (fraction: number) => void): Promise<void>;
+  /** Lights the keys with a picture. Nobody says whether it arrived. `wait` has to keep time in a hidden tab too. */
+  show(picture: Picture, wait: Wait): Promise<void>;
   onNotification: ((n: Notification) => void) | null;
   close(): void;
 }
+
+export type Wait = (ms: number) => Promise<void>;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -66,6 +73,8 @@ const PACKET_GAP = 15;
 const ECHO_TIMEOUT = 250;
 const READ_IDLE_TIMEOUT = 300;
 const ATTEMPTS = 5;
+/** The OEM driver leaves this between the packets of a picture. */
+const PICTURE_GAP = 12;
 
 export class WirelessTransport implements Transport {
   readonly kind: Link = 'wireless';
@@ -121,6 +130,14 @@ export class WirelessTransport implements Transport {
     for (const [i, frame] of frames.entries()) {
       await this.sendAcknowledged(frame);
       onSent?.((i + 1) / frames.length);
+    }
+  }
+
+  /** Too many packets for the log, which is about settings. */
+  async show(picture: Picture, wait: Wait): Promise<void> {
+    for (const frame of picturePackets(picture)) {
+      await this.port.sendReport(WIRELESS_REPORT_ID, frame.slice(1) as Uint8Array<ArrayBuffer>);
+      if (this.pace) await wait(PICTURE_GAP * this.pace);
     }
   }
 
@@ -282,6 +299,10 @@ export class WiredTransport implements Transport {
     if (block.length > WIRED_BLOCK) throw new RangeError('Wired blocks hold at most 512 bytes');
     await this.retry(WIRED_ATTEMPTS, () => this.send(buildWiredReport(cmd, arg, block)));
     onSent?.(1);
+  }
+
+  async show(picture: Picture): Promise<void> {
+    await this.port.sendFeatureReport(WIRED_REPORT_ID, Uint8Array.from(buildWiredReport(CMD.show, 0, wiredPicture(picture))));
   }
 
   private async send(body: Uint8Array): Promise<void> {

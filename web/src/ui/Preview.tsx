@@ -5,6 +5,7 @@ import { EffectSim, GhostTyper, STRIP_LEDS, StripSim, effectInfo, stripMoves, ty
 import type { RGB } from '@/lib/hid/protocol';
 import type { Layout } from '@/lib/layout';
 import { MODELS, type ModelId } from '@/lib/models';
+import { ShowSim, type ShowId } from '@/lib/shows';
 import { lightOnScreen, type Tone } from '@/lib/tone';
 import type { Draft } from '@/state/draft';
 import { useCalm } from './hooks';
@@ -84,7 +85,8 @@ const led = (tone: Tone, rgb: Float32Array, i: number) => {
   return `rgb(${Math.round(30 + seen[0] * 225)},${Math.round(34 + seen[1] * 221)},${Math.round(46 + seen[2] * 209)})`;
 };
 
-function useDrawing<T>(model: ModelId | null, value: T, start: () => Player<T>) {
+/** Starts over when `of` changes. */
+function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef(value);
   const begin = useRef(start);
@@ -111,7 +113,7 @@ function useDrawing<T>(model: ModelId | null, value: T, start: () => Player<T>) 
       drawn = now;
       return player.moves(now);
     });
-  }, [calm, still, model]);
+  }, [calm, still, of]);
   return canvas;
 }
 
@@ -189,6 +191,25 @@ export function EffectLight({ model, lighting, seed, glow }: { model: ModelId; l
         ctx.putImageData(image, 0, 0);
       },
       moves: keys.moves,
+    };
+  });
+  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
+}
+
+/** The same for an animation from the computer. */
+const PLAIN = { brightness: 4, speed: 2, text: 'Hello' };
+export function ShowLight({ model, id, seed, glow }: { model: ModelId; id: ShowId; seed: number; glow?: boolean }) {
+  const fill = glow ? glowCell : fillCell;
+  const canvas = useDrawing(`${model} ${id}`, { tone: useTone() }, () => {
+    const sim = new ShowSim(MODELS[model], id, () => PLAIN, seed);
+    const image = new ImageData(COLS, ROWS);
+    return {
+      step: (_, dt) => (sim.step(dt), true),
+      draw(ctx, { tone }) {
+        cellsOf(MODELS[model]).forEach((key, i) => fill(image, i, tone, sim.out, key));
+        ctx.putImageData(image, 0, 0);
+      },
+      moves: () => true,
     };
   });
   return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;

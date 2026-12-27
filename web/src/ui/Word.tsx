@@ -2,13 +2,14 @@
 
 import type { ReactNode } from 'react';
 import type { Draft } from '@/state/draft';
+import type { Live } from '@/state/store';
 import { useTry } from './trying';
 
 interface WordProps {
   name: string;
   on: boolean;
   onClick: () => void;
-  onTry?: () => Draft;
+  onTry?: () => Draft | Live;
   children: ReactNode;
 }
 

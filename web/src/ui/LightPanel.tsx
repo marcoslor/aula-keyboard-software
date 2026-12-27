@@ -6,6 +6,7 @@ import { EFFECTS, STRIP_MODES, effectInfo, gaugeOf } from '@/lib/effects';
 import { COLORFUL, DEFAULT_PALETTE, EFFECT_PER_KEY, PALETTE_SLOTS, STRIP, STRIP_SPEEDS, type EffectParams, type Strip, type StripId } from '@/lib/hid/protocol';
 import { MODELS } from '@/lib/models';
 import { paintsOf } from '@/lib/paints';
+import { SHOWS, ShowSim, type ShowId, type ShowSettings } from '@/lib/shows';
 import { editConfig } from '@/state/draft';
 import { levelsOf, shining, useStore } from '@/state/store';
 import { keyName } from './Board';
@@ -17,7 +18,7 @@ import { Looks } from './Looks';
 import { RemovedNote } from './Owned';
 import { PaintShelf } from './PaintShelf';
 import { LightMenu } from './LightMenu';
-import { EffectLight, PaintLight, StripLight } from './Preview';
+import { EffectLight, PaintLight, ShowLight, StripLight } from './Preview';
 import { useCalm, useNarrow } from './hooks';
 import { lightingOf } from './selectors';
 import { Spectrum } from './Spectrum';
@@ -29,7 +30,7 @@ export function LightPanel() {
   const narrow = useNarrow();
   const { effect } = draft.config;
   const strip = zone === 'badge' || zone === 'edge' ? zone : null;
-  const colored = strip ? STRIP_MODES[draft.config.strip(strip).mode].color : zone !== 'looks' && (effect === EFFECT_PER_KEY || effectInfo(effect).color);
+  const colored = strip ? STRIP_MODES[draft.config.strip(strip).mode].color : zone !== 'looks' && zone !== 'live' && (effect === EFFECT_PER_KEY || effectInfo(effect).color);
   return (
     <div className="panel">
       <div className="panel-head">
@@ -42,29 +43,72 @@ export function LightPanel() {
   );
 }
 
-/** Two shelves, and what's on the open one. Opening a shelf changes nothing. */
+/** Three shelves, and what's on the open one. Opening a shelf changes nothing. */
 function KeyLights() {
-  const { zone, draft, set } = useStore();
+  const { zone, draft, live, set } = useStore();
   const { effect } = draft.config;
   const painted = effect === EFFECT_PER_KEY;
-  const shelf = zone === 'paint' ? 'paint' : 'keys';
-  const open = (zone: 'keys' | 'paint') => set({ zone, coloring: false });
+  const open = (zone: 'keys' | 'paint' | 'live') => set({ zone, coloring: false });
   // The effects shelf shows the one in use, or the first.
   const shown = painted || !effect ? EFFECTS[0].id : effect;
   return (
     <div className="light">
       <div className="shelves" role="group" aria-label="Shelves">
-        <Shelf name="Effects" on={shelf === 'keys'} lit={!painted && effect !== 0} onClick={() => open('keys')}>
+        <Shelf name="Effects" on={zone === 'keys'} lit={!live && !painted && effect !== 0} onClick={() => open('keys')}>
           <EffectLight model={draft.model} lighting={lightingOf(draft, shown)} seed={99} />
         </Shelf>
-        <PaintedShelf on={shelf === 'paint'} lit={painted} onOpen={() => open('paint')} />
+        <PaintedShelf on={zone === 'paint'} lit={!live && painted} onOpen={() => open('paint')} />
+        <Shelf name="Live" on={zone === 'live'} lit={live !== null} onClick={() => open('live')}>
+          <ShowLight model={draft.model} id={live?.id ?? 'reef'} seed={99} />
+        </Shelf>
       </div>
-      {shelf === 'paint' ? <PaintShelf /> : <EffectShelf />}
+      {zone === 'paint' ? <PaintShelf /> : zone === 'live' ? <LiveShelf /> : <EffectShelf />}
     </div>
   );
 }
 
-/** One of the two, with a window onto its light. The one the keys are running shines out of it. */
+/** Animations the computer plays on the keys. */
+function LiveShelf() {
+  const { draft, live, showSettings, device, startShow, stopShow, set } = useStore();
+  const linked = device.status === 'ready' || device.status === 'writing';
+  const change = (patch: Partial<ShowSettings>) => set({ showSettings: { ...showSettings, ...patch } });
+  const sample = (id: ShowId) => () => ({ id, show: new ShowSim(MODELS[draft.model], id, () => useStore.getState().showSettings, 5) });
+  return (
+    <>
+      <div className="words" role="group" aria-label="Live animation">
+        {SHOWS.map(({ id, name }, i) => (
+          <Word key={id} name={name} on={id === live?.id} onClick={() => (id === live?.id ? stopShow() : startShow(id))} onTry={sample(id)}>
+            <ShowLight model={draft.model} id={id} seed={i + 1} />
+          </Word>
+        ))}
+      </div>
+      <div className="tune" role="group" aria-label="Animation settings">
+        {live && (
+          <>
+            <div className="levels">
+              <Brightness value={showSettings.brightness} onChange={(brightness) => change({ brightness })} />
+              {live.id !== 'clock' && <Speed value={showSettings.speed} onChange={(speed) => change({ speed })} />}
+            </div>
+            {live.id === 'message' && (
+              <input className="field says" aria-label="Message" value={showSettings.text} maxLength={80} spellCheck={false} placeholder="Hello" onChange={(e) => change({ text: e.target.value })} />
+            )}
+          </>
+        )}
+        <p className="note">
+          {!live
+            ? 'Your computer plays these on the keys. Nothing is saved to the keyboard.'
+            : linked
+              ? 'It plays from this page, so keep the tab open.'
+              : 'Connect your keyboard to see it there.'}
+          {live && live.id !== 'clock' && live.id !== 'message' && ' Press keys to join in.'}
+        </p>
+        {live && <Button onClick={stopShow}>Stop</Button>}
+      </div>
+    </>
+  );
+}
+
+/** One of them, with a window onto its light. The one the keys are running shines out of it. */
 function Shelf({ name, on, lit, children, ...rest }: { name: string; on: boolean; lit: boolean; children: ReactNode } & Pick<ComponentProps<'button'>, 'onClick' | 'onPointerEnter' | 'onPointerLeave'>) {
   return (
     <button type="button" aria-pressed={on} data-lit={lit || undefined} title={lit ? 'On your keys now' : undefined} {...rest}>
@@ -78,7 +122,7 @@ function Shelf({ name, on, lit, children, ...rest }: { name: string; on: boolean
 }
 
 function EffectShelf() {
-  const { draft, edit, set, endStroke } = useStore();
+  const { draft, live, edit, set, endStroke, stopShow } = useStore();
   const id = draft.config.effect;
   const info = effectInfo(id);
   const tone = useTone();
@@ -88,6 +132,7 @@ function EffectShelf() {
     edit((d) => editConfig(d, (c) => c.setEffectParams(id, { ...c.effectParams(id), ...patch })), `params-${id}`);
   const choose = (effect: number) => {
     set({ coloring: false });
+    stopShow();
     if (effect !== id) edit((d) => editConfig(d, (c) => (c.effect = effect)));
   };
   const pickSlot = (slot: number) => {
@@ -99,7 +144,7 @@ function EffectShelf() {
     <>
       <div className="words" role="group" aria-label="Effect">
         {EFFECTS.map((e, i) => (
-          <Word key={e.id} name={e.name} on={e.id === id} onClick={() => choose(e.id)} onTry={() => editConfig(draft, (c) => (c.effect = e.id))}>
+          <Word key={e.id} name={e.name} on={!live && e.id === id} onClick={() => choose(e.id)} onTry={() => editConfig(draft, (c) => (c.effect = e.id))}>
             <EffectLight model={draft.model} lighting={lightingOf(draft, e.id)} seed={i + 1} />
           </Word>
         ))}

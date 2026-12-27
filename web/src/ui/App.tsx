@@ -7,6 +7,7 @@ import { effectInfo } from '@/lib/effects';
 import { MODELS, type Model } from '@/lib/models';
 import { slotSide } from '@/scene/board-scene';
 import { EFFECT_PER_KEY, type Macro, type RGB } from '@/lib/hid/protocol';
+import { showName } from '@/lib/shows';
 import { lookOf, type Draft } from '@/state/draft';
 import { MODES, isPainting, lookName, useStore, type Mode } from '@/state/store';
 import { Board, keyName } from './Board';
@@ -105,15 +106,16 @@ function useSceneName(draft: Draft): string | null {
 
 /** The giant word behind the keyboard: whatever is being edited right now. */
 function Readout() {
-  const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration } = useStore();
+  const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration, live, tryingLive } = useStore();
   const painting = useStore(isPainting);
   const draft = trying ?? own;
   const scene = useSceneName(draft);
+  const showing = trying ? null : (tryingLive ?? live);
   const keys = [...selection];
   let word = '';
   let ink: RGB[] | null = null;
   // Up close to a strip there's no room behind the board.
-  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'looks')) word = scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
+  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'live' || zone === 'looks')) word = showing ? showName(showing.id) : scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
   if (painting) {
     word = tool === 'eraser' ? 'Eraser' : rgbToHex(brush);
     if (tool !== 'eraser') ink = [brush, tool === 'gradient' ? brush2 : brush];

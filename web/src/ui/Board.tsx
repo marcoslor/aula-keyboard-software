@@ -33,7 +33,7 @@ const matchKeys = (model: Model, step: number): ReadonlySet<number> => {
 };
 
 /** Keys in Paint take colour; in Keys and Macros they are selected. */
-const partOf = (zone: Zone): Part | null => (zone === 'paint' ? 'keys' : zone === 'looks' ? null : zone);
+const partOf = (zone: Zone): Part | null => (zone === 'paint' || zone === 'live' ? 'keys' : zone === 'looks' ? null : zone);
 const partName = (model: Model, part: Part) => (part === 'keys' ? 'Keys' : model.strips[part]);
 
 /** A key picked up in Keys, and the one it's over. */
@@ -91,7 +91,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
   const [part, setPart] = useState<Part | null>(null);
   // It follows the pointer, so its place goes around React.
   const tag = useRef<HTMLDivElement>(null);
-  const { colorway, mode, zone, coloring, draft: own, trying, tool, size, selection, hinted, layer, notice, matching, gauge, device } = useStore();
+  const { colorway, mode, zone, coloring, draft: own, trying, tool, size, selection, hinted, layer, notice, matching, gauge, device, live, tryingLive } = useStore();
   const testing = matching !== null;
   const model = MODELS[own.model];
   // Whatever is pointed at plays here first.
@@ -100,6 +100,8 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
   const tone = useTone();
   // A sleeping keyboard is dark.
   const asleep = notice?.kind === 'asleep';
+  // What's pointed at is seen first, and it can be either kind.
+  const show = testing || asleep || trying ? null : ((tryingLive ?? live)?.show ?? null);
   const view = testing ? 'light' : viewOf(mode, asleep ? 'keys' : zone, coloring, painting);
 
   // Which keys to compare with.
@@ -168,6 +170,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       dim,
       view,
       lighting,
+      show,
       tone,
       strips: { badge: gauge === 'on' && !testing && !asleep ? gaugeOf(device.battery) : stripOf('badge'), edge: stripOf('edge') },
       selection,
@@ -179,7 +182,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       tint: !painting ? 0 : COLORWAYS[colorway].frontPrint ? 0.25 : 0.75,
       insets: { ...insets, bottom: insets.bottom + UNDER },
     });
-  }, [colorway, dim, mode, view, lighting, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, calm, painting, gauge, device.battery, model]);
+  }, [colorway, dim, mode, view, lighting, show, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, calm, painting, gauge, device.battery, model]);
 
   // The cap says what the key does. When that isn't its own name, this adds which key it is.
   const label = hover && labels?.get(hover.key);

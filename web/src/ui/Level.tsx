@@ -16,7 +16,7 @@ interface Props {
   /** What each stop is called, lowest first. */
   names: readonly string[];
   onChange: (v: number) => void;
-  onDone: () => void;
+  onDone?: () => void;
   /** The value is the thing to read, not the label. */
   big?: boolean;
 }

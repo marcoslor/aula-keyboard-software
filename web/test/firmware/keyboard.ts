@@ -6,6 +6,7 @@
  * emulated flash. Nothing here talks to hardware.
  */
 
+import type { RGB } from '@/lib/hid/protocol';
 import { Cpu } from './cpu';
 
 /** Places in this build of the firmware. */
@@ -26,9 +27,16 @@ const AT = {
   /** The part of the main loop that takes up new settings. */
   apply: 0x8c71,
   applied: 0x8c91,
+  /** The part of the main loop that draws the lights. */
+  draw: 0x1108,
+  /** And the one that keeps its longer times, in steps of 10 ms. */
+  timers: 0x8cdc,
 };
 /** Variables in its external memory. */
-const X = { radio: 0x0120, replying: 0x0d95, settings: 0x0309, effect: 0x009d };
+const X = { radio: 0x0120, replying: 0x0d95, settings: 0x0309, effect: 0x009d, lights: 0x0152, clock: 0x0300 };
+/** Counters its timer moves on every millisecond, besides the clock. */
+const TIMERS = [0x978, 0x8d7, 0x8d9];
+const LEDS = 126;
 /** Bit 1 is set while the radio is busy sending. */
 const RADIO_FLAGS = 0x2c;
 const PACKET = 0x35;
@@ -68,6 +76,25 @@ export class FirmwareKeyboard {
 
   get effect(): number {
     return this.cpu.xram[X.effect];
+  }
+
+  /** Lets time pass, a millisecond at a go, while it draws its lights. */
+  pass(ms: number): void {
+    const { xram } = this.cpu;
+    for (let i = 0; i < ms; i++) {
+      const now = ((xram[X.clock] << 8) | xram[X.clock + 1]) + 1;
+      xram[X.clock] = now >> 8;
+      xram[X.clock + 1] = now;
+      for (const t of TIMERS) xram[t]++;
+      this.cpu.call(AT.draw);
+      this.cpu.call(AT.timers);
+    }
+  }
+
+  /** What the LEDs that are on show, by key. */
+  get lit(): Map<number, RGB> {
+    const at = (i: number) => [...this.cpu.xram.subarray(X.lights + i * 3, X.lights + i * 3 + 3)] as unknown as RGB;
+    return new Map(Array.from({ length: LEDS }, (_, i) => [i, at(i)] as const).filter(([, c]) => c.some(Boolean)));
   }
 
   /** Off and on again: only what is in flash survives. */
