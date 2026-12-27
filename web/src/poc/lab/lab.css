@@ -274,11 +274,97 @@
 .kinds button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 @media (max-width: 760px) { .lamps[aria-label="Lights"] > .add { display: none; } }
 
-/* ── Typefaces being tried ─────────────────────────────────────────── */
-.faces { position: absolute; z-index: 5; bottom: 18px; left: 28px; display: flex; align-items: center; height: 40px; border-radius: 10px; background: var(--ink); color: var(--field); font: 700 14px var(--font-archivo); font-variation-settings: normal; font-size-adjust: none; }
-.faces span { min-width: 178px; text-align: center; }
-.faces button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: inherit; }
-.faces button:last-child { rotate: 180deg; }
-body[data-names='own'] :is(.sections button, .list .row, .lamp-name, .now strong, .kinds button, .welcome h2) { font-family: var(--names); font-size-adjust: var(--names-adjust, none); }
-body[data-names='own'] .row small { font-family: var(--font-archivo); font-size-adjust: none; }
-body[data-narrow='yes'] .lab :is(button, strong, small, span) { font-stretch: 75%; }
+/* ── Choosing a keyboard, four ways ────────────────────────────────── */
+.trying { position: absolute; z-index: 5; bottom: 18px; left: 28px; display: flex; align-items: center; height: 40px; border-radius: 10px; background: var(--ink); color: var(--field); font-size: 14px; font-weight: 700; }
+.trying span { min-width: 72px; text-align: center; }
+.trying button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: inherit; }
+.trying button:last-child { rotate: 180deg; }
+
+.frame, .lab .saves { transition: opacity 0.25s; }
+.lab[data-picking]:not([data-picking='list']) :is(.frame, .saves, .coffee) { opacity: 0; }
+.lab[data-picking='wall'] .board { opacity: 0; scale: 0.9; }
+.lab .board { transition: opacity 0.3s, scale 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.lab[data-picking='stage'] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 110px 6vw 210px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
+.lab[data-picking='bands'] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 120px 12vw 150px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
+.lab[data-picking='bands'] .room { opacity: 0; }
+
+.picker { position: absolute; inset: 0; animation: picker-in 0.3s; }
+@keyframes picker-in { from { opacity: 0; } }
+.picker button { border: 0; background: none; color: inherit; }
+.ends { position: absolute; right: 28px; bottom: 18px; display: flex; gap: 8px; }
+.ends button { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.ends .icon { display: grid; place-items: center; width: 40px; padding: 0; }
+.ends .done { background: var(--ink); color: var(--field); }
+.pick-name { margin: 0; font-size: 26px; font-weight: 700; font-stretch: 108%; line-height: 1.15; }
+.pick-name strong { margin-right: 8px; font-weight: 900; font-stretch: 116%; }
+
+.picker[data-kind='wall'] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 26px; padding: 22px 28px 84px; }
+.wall { min-height: 0; margin: -20px; padding: 20px; overflow: auto; scrollbar-width: none; }
+.wall { container-type: size; }
+.wall > div { position: relative; }
+.wall h2 { position: absolute; display: flex; align-items: center; margin: 0; font-weight: 900; font-stretch: 112%; line-height: 1; white-space: nowrap; pointer-events: none; }
+.wall button { position: absolute; display: block; padding: 0; border-radius: 6px; transition: scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.wall .board-shape { width: 100%; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.28)); }
+.wall button:is(:hover, :focus-visible) { z-index: 2; scale: 1.75; }
+.wall button[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+.pad { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.pad:active { cursor: grabbing; }
+.names { position: absolute; top: 20px; padding-bottom: 8px; left: 50%; display: flex; gap: 4px clamp(14px, 2vw, 30px); translate: -50%; max-width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none; font-size: 26px; font-weight: 850; font-stretch: 112%; white-space: nowrap; }
+.names button { padding: 4px 0; color: var(--soft); }
+.names button:hover, .names button[aria-pressed='true'] { color: var(--ink); }
+.names button[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; }
+.under { position: absolute; inset: auto 0 78px; display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.coats { position: relative; display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 10px 28px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+.coats button { flex: none; width: 92px; padding: 0; transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.coats button[aria-pressed='true'] { width: 150px; }
+.coats .board-shape { width: 100%; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3)); }
+
+/* The keyboard is over its room, and under what's pointed at. */
+.picker[data-kind='bands'] { z-index: 0; }
+.lab[data-picking='bands'] .stage { isolation: isolate; }
+.lab[data-picking='bands'] .board { position: relative; z-index: 1; pointer-events: none; }
+.bands-room { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+.bands-box { position: absolute; inset: 0; overflow: hidden; }
+.bands { position: absolute; inset: 0; display: flex; }
+.bands button { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; min-width: 0; padding: 0 8px 84px; text-align: center; }
+.bands span { font-size: 15px; font-weight: 700; line-height: 1.2; }
+.bands [aria-pressed='true'] span { font-size: 24px; font-weight: 850; font-stretch: 108%; line-height: 1.1; }
+.bands button:focus-visible { outline-offset: -6px; }
+.picker[data-kind='bands'] .names { gap: 2px; padding: 4px; border-radius: 12px; background: var(--field); font-size: 16px; font-weight: 700; font-stretch: 100%; }
+.picker[data-kind='bands'] .names :is(button, strong) { padding: 7px 12px; border-radius: 9px; color: var(--ink); }
+.picker[data-kind='bands'] .names button[aria-pressed='true'] { background: var(--ink); color: var(--field); text-decoration: none; }
+
+.lab .picking .list { padding-bottom: 96px; }
+.lab .picking .ends { position: static; justify-content: flex-end; padding: 8px 0 18px; }
+.lab .picking .entry .row { min-height: 62px; }
+.lab .picking .entry[data-on] .row { min-height: 96px; }
+.mine { flex: none; transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.mine .board-shape { width: 100%; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3)); }
+.lab .coats-body { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.coats-body p { margin: 0; font-size: 17px; font-weight: 700; }
+.coat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.coat-grid button { padding: 0; border-radius: 5px; }
+.coat-grid .board-shape { width: 100%; }
+.coat-grid button[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+@media (max-width: 760px) {
+  .trying { left: 14px; bottom: 12px; }
+  .trying span { min-width: 58px; }
+  .ends { right: 14px; bottom: 12px; gap: 6px; }
+  .ends button { padding: 0 12px; }
+  .names { left: 0; translate: none; padding: 0 14px; font-size: 22px; }
+  .picker[data-kind='bands'] .names { left: 14px; }
+  .picker[data-kind='wall'] { padding: 16px 14px 70px; gap: 14px; }
+  .pick-name { font-size: 20px; }
+}
+@media (max-width: 860px) {
+  /* Side by side they'd be too narrow for a name, so they lie under the keyboard. */
+  .bands-box { inset: 250px 0 66px; }
+  .bands { flex-direction: column; }
+  .bands button { align-items: center; justify-content: flex-start; padding: 0 18px; text-align: left; }
+  .bands [aria-pressed='true'] span { font-size: 21px; }
+  .lab[data-picking='bands'] .room { opacity: 1; }
+  .lab[data-picking='bands'] .slot { inset: 74px 16px auto; height: 160px; }
+}
+.lab .contents { display: contents; }

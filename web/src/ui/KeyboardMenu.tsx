@@ -17,7 +17,7 @@ function Caps({ id }: { id: ColorwayId }) {
 }
 
 /** The keyboard itself: connecting it, how it is doing, and which one it is. */
-export function KeyboardMenu({ dim }: { dim: boolean }) {
+export function KeyboardMenu({ dim, onOpen }: { dim: boolean; /** Opens something else in place of the menu. */ onOpen?: () => void }) {
   const { model, useModel: pickModel, shelves, colorway, setColorway, toggleRoom, device, connect } = useStore();
   const linked = device.status === 'ready' || device.status === 'writing';
   const link = { wired: 'USB cable', wireless: '2.4 GHz', bluetooth: 'Bluetooth' }[device.link ?? 'wireless'];
@@ -41,7 +41,7 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
   return (
     <div className="keyboard">
       <Links />
-      <button type="button" className="keyboard-button" popoverTarget="keyboard-menu" >
+      <button type="button" className="keyboard-button" {...(onOpen ? { onClick: onOpen } : { popoverTarget: 'keyboard-menu' })}>
         <Caps id={colorway} />
         <span>{[MODELS[model].name, linked && battery].filter(Boolean).join(', ')}</span>
         <Icon name="open" size={16} />
@@ -68,7 +68,7 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
           )}
         </button>
       )}
-      <div ref={menu} id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null), setStep('model'))}>
+      {!onOpen && <div ref={menu} id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null), setStep('model'))}>
         <p role="status">{linkedNow}</p>
         {open && !inColours && (
           <div className="models" role="group" aria-label="Which keyboard">
@@ -111,7 +111,7 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
           {dim ? 'Turn the room lights on' : 'Turn the room lights off'}
         </button>
         <Links named />
-      </div>
+      </div>}
     </div>
   );
 }

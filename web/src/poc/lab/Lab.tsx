@@ -16,8 +16,11 @@ import { ProfileMenu } from '@/ui/ProfileMenu';
 import { SaveBar } from '@/ui/SaveBar';
 import { useSession } from '@/ui/session';
 import { fadeAcross, fadeDown, fadeUp } from './dither';
-import { Faces } from './Faces';
 import { List } from './List';
+import { Sections } from './parts';
+import { Picker, Trying } from './picker/Picker';
+import { PickList } from './picker/PickList';
+import { leaveFor, openPicker, usePicking } from './picker/state';
 import { Room, type Box } from './Room';
 
 const blend = (a: string, b: string, t: number) => rgbToHex(mix(hexToRgb(a)!, hexToRgb(b)!, t));
@@ -97,36 +100,49 @@ export function Lab() {
   }, [saving]);
 
   const dim = useStore(isDim);
-  const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
+  const { open, kind, peek } = usePicking();
+  const whole = open && kind !== 'list';
+  const seen = COLORWAYS[peek ?? colorway];
+  const look = seen[dim ? 'dim' : 'lit'];
   useEffect(() => document.documentElement.style.setProperty('--page', look.field), [look]);
-  const { mod } = COLORWAYS[colorway].caps;
+  const { mod } = seen.caps;
   const colors = useMemo(() => shades(look, mod.cap), [look, mod]);
   const raised = useMemo(() => [colors[1], ...colors.slice(1)], [colors]);
 
   return (
-    <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': COLORWAYS[colorway].dim.field } as CSSProperties}>
+    <div className="app lab" data-picking={open ? kind : undefined} data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': seen.dim.field } as CSSProperties}>
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
         <Board dim={dim} insets={box} free={close} />
         <h1 className="sr-only">AULA keyboard software</h1>
-        <div className="frame" inert={saving}>
+        <div className="frame" inert={saving || whole}>
           <div className="veil" />
           <div className="veil veil-list" data-on={over || undefined} />
           <div className="slot" ref={slot} />
           <div className="free" ref={free} />
-          <List colors={raised} stage={stage} />
+          {open && kind === 'list' ? (
+            <>
+              <div className="contents" onClick={() => leaveFor(useStore.getState().mode)}>
+                <Sections />
+              </div>
+              <PickList />
+            </>
+          ) : (
+            <List colors={raised} stage={stage} />
+          )}
           <div className="top">
             <HistoryMenu />
             <ProfileMenu />
-            <KeyboardMenu dim={dim} />
+            <KeyboardMenu dim={dim} onOpen={openPicker} />
           </div>
         </div>
+        <Picker />
         <div className="saves" style={{ left: box.left, right: box.right }}>
           <RemovedNote />
           <SaveBar />
         </div>
         <Coffee />
-        <Faces />
+        <Trying />
         <Mini />
       </main>
     </div>

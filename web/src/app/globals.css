@@ -14,7 +14,7 @@ body {
 
 body {
   margin: 0;
-  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-family: var(--font-app), system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;

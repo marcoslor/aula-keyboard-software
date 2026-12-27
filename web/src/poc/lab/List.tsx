@@ -68,7 +68,7 @@ function useSwipes(stage: RefObject<HTMLElement | null>, there: readonly LampId[
     const [swipes, pinches] = [new Swipes(), new Swipes()];
     let resting = 0;
     const roll = (e: WheelEvent) => {
-      if ((e.target as Element).closest('.column, .lamps, [popover]') || useStore.getState().saving) return;
+      if ((e.target as Element).closest('.column, .lamps, .picker, [popover]') || useStore.getState().saving) return;
       // Or the browser goes back a page, or makes everything bigger.
       e.preventDefault();
       const { there, lamp } = now.current;
