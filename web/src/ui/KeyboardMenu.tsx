@@ -1,12 +1,13 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { COLORWAYS, colorwaysOf, type ColorwayId } from '@/lib/colorways';
 import { MODELS, MODEL_LIST } from '@/lib/models';
 import { useStore } from '@/state/store';
 import { BoardShape } from './BoardShape';
 import { Icon } from './Icon';
 import { Links } from './Links';
+import { Spinner } from './Spinner';
 
 /** Three caps that tell the colour versions apart. */
 function Caps({ id }: { id: ColorwayId }) {
@@ -21,6 +22,10 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
   const linked = device.status === 'ready' || device.status === 'writing';
   const link = { wired: 'USB cable', wireless: '2.4 GHz', bluetooth: 'Bluetooth' }[device.link ?? 'wireless'];
   const battery = device.battery !== null && `${device.battery}%`;
+  // Hundreds of small keys, so they are only there while the menu is.
+  const [open, setOpen] = useState(false);
+  const [pointed, setPointed] = useState<ColorwayId | null>(null);
+  const linkedNow = [linked ? 'Connected' : 'Not connected', linked && link, linked && battery && `battery ${battery}`].filter(Boolean).join(', ');
 
   return (
     <div className="keyboard">
@@ -34,35 +39,47 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
         <button
           type="button"
           className="connect"
+          aria-label={device.status === 'connecting' ? undefined : 'Connect keyboard'}
           disabled={device.status === 'connecting'}
           data-busy={device.status === 'connecting' || undefined}
           style={{ '--progress': device.progress } as CSSProperties}
           onClick={() => void connect()}
         >
-          {device.status === 'connecting' ? 'Reading…' : 'Connect keyboard'}
+          {device.status === 'connecting' ? (
+            <>
+              <Spinner />
+              Reading
+            </>
+          ) : (
+            <span>
+              Connect<span> keyboard</span>
+            </span>
+          )}
         </button>
       )}
-      <div id="keyboard-menu" className="keyboard-menu" popover="auto">
-        <p role="status">{linked ? ['Connected', link, battery && `battery ${battery}`].filter(Boolean).join(', ') : 'Not connected'}</p>
+      <div id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null))}>
+        <p role="status">{linkedNow}</p>
         {/* A connected keyboard says which one it is. */}
-        {!linked && (
+        {open && !linked && (
           <div className="models" role="group" aria-label="Keyboard">
             {MODEL_LIST.map((m) => (
               <button key={m.id} type="button" aria-pressed={m.id === model} disabled={device.status === 'connecting'} onClick={() => pickModel(m.id)}>
-                <BoardShape model={m} colorway={m.id === model ? COLORWAYS[colorway] : shelves[m.id] ? COLORWAYS[shelves[m.id]!.colorway] : colorwaysOf(m)[0]} />
+                <BoardShape toScale model={m} colorway={m.id === model ? COLORWAYS[colorway] : shelves[m.id] ? COLORWAYS[shelves[m.id]!.colorway] : colorwaysOf(m)[0]} />
                 {m.name}
               </button>
             ))}
           </div>
         )}
-        <div role="group" aria-label="Keyboard colour">
-          {colorwaysOf(MODELS[model]).map(({ id }) => (
-            <button key={id} type="button" aria-pressed={id === colorway} onClick={() => setColorway(id)}>
-              <Caps id={id} />
-              {COLORWAYS[id].name}
-            </button>
-          ))}
-        </div>
+        <p aria-hidden>{COLORWAYS[pointed ?? colorway].name}</p>
+        {open && (
+          <div className="colorways" role="group" aria-label="Keyboard colour" onPointerLeave={() => setPointed(null)}>
+            {colorwaysOf(MODELS[model]).map((c) => (
+              <button key={c.id} type="button" aria-label={c.name} aria-pressed={c.id === colorway} onClick={() => setColorway(c.id)} onPointerEnter={() => setPointed(c.id)}>
+                <BoardShape model={MODELS[model]} colorway={c} />
+              </button>
+            ))}
+          </div>
+        )}
         {linked && (
           <button type="button" disabled={device.status === 'writing'} onClick={() => void connect()}>
             <Icon name="plus" />

@@ -40,6 +40,15 @@ await page.locator('.shelves').getByRole('button', { name: 'Painted' }).click();
 await button('Vapor');
 await shoot('paint');
 
+await page.close();
+page = await open('/?keyboard=f108');
+await page.locator('.shelves').getByRole('button', { name: 'Live' }).click();
+await button('Message');
+await page.waitForTimeout(3300);
+await shoot('live');
+
+await page.close();
+page = await open('/');
 await button('Scenes');
 await button('Neon city');
 await shoot('scenes');
@@ -54,8 +63,8 @@ await page.getByPlaceholder('Text to type out').fill('Hello');
 await button('Add');
 await shoot('macros');
 
-// The F75's and F99's own pages show these too, as webp: cwebp -q 82 f75.png -o ../../web/public/f75.webp
-for (const id of ['f75', 'f99']) {
+// The keyboards' own pages show these too, as webp: cwebp -q 82 f75.png -o ../../web/public/f75.webp
+for (const id of ['f75', 'f99', 'f108', 'f65']) {
   await page.close();
   page = await open(`/?keyboard=${id}`);
   await button('Stream');

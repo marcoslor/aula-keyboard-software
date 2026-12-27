@@ -6,8 +6,9 @@ import type { Colorway } from '@/lib/colorways';
 import { GhostTyper, STRIP_LEDS, StripSim, effectInfo, stripMoves, type Lighting, type StripShow } from '@/lib/effects';
 import type { StripId } from '@/lib/hid/protocol';
 import { MODELS, stripsOf, type Model, type ModelId } from '@/lib/models';
+import type { Playing } from '@/lib/shows';
 import { light, lightOnScreen, type Tone } from '@/lib/tone';
-import { Body, SLOTS, type Pose, type Rect } from './body';
+import { Body, SLOTS, hasBars, type Pose, type Rect } from './body';
 import { HOP, MOVE, REPRINT, SWAP, capAt, capGone, closed, coming, fading, going, mix, reshaped, rising, type CapAt, type Plan } from './flight';
 import { PLATE_Y, capHeight } from './geometry';
 import { BADGE, badgeCanvas, legendCanvas, paintBadge, paintFronts, paintLegends, pxOf, type CapLabel } from './legends';
@@ -37,7 +38,6 @@ const FRONT_POSES: Partial<Record<View, Pose>> = {
   work: whole(0, 0.98),
 };
 
-/** The badge on the F87, under Page Down. */
 /** The board turns about this point. */
 const MIDDLE = new THREE.Vector3(0, -0.2, 0);
 
@@ -48,9 +48,17 @@ export interface SceneState {
   dim: boolean;
   view: View;
   lighting: Lighting;
+  /** An animation from the computer, in place of the keyboard's own lighting. */
+  show: Playing | null;
   /** What the LEDs' levels look like. */
   tone: Tone;
   strips: Record<StripId, StripShow>;
+  /** How much of a save is done, 0–1, or null when nothing is being saved. */
+  saving: number | null;
+  /** The last one didn't work out. */
+  failed: boolean;
+  /** Goes up when there's something to celebrate, and a wave goes over the board. */
+  cheers: number;
   selection: ReadonlySet<number>;
   /** Shown as if pointed at. */
   hinted: ReadonlySet<number>;
@@ -89,6 +97,11 @@ const LIFT = 0.16;
 const LEAN = { yaw: 0.5, pitch: 0.26 };
 /** Pixels of pull that get it halfway there. More pull gives less and less. */
 const STIFF = 260;
+/**
+ * The wave that goes over the board during a save, in board widths: how wide it
+ * is, how fast it may go, and how much light is left where it hasn't been.
+ */
+const WAVE = { width: 0.065, speed: 1.3, rush: 2.1, dusk: 0.08 };
 /** The spring that holds the board to its view and snaps it back. */
 const ANCHOR = 190;
 const DAMPING = 17;
@@ -104,7 +117,7 @@ const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.9);
 const STRIPS_WAIT = { alone: 30, along: 70 };
 const ON_TOP = 0.003;
 /** As much of the desk as the widest keyboard throws its shadow on. */
-const DESK = { w: 26, h: 13 };
+const DESK = { w: 29, h: 13 };
 
 /** The caps of one keyboard, each at its own place. A few of these take turns, as some can still be leaving when the next arrive. */
 class Caps {
@@ -172,7 +185,7 @@ class Caps {
 
 /** A cap at rest in its place. */
 const rest = ({ felt }: Body, slot: number): CapAt => ({ x: felt[slot].position.x, z: felt[slot].position.z, y: CAP_Y, wide: 1, tall: 1, size: 1 });
-const across = (x: number) => Math.min(1, Math.max(0, x / 19 + 0.5));
+const across = (x: number) => Math.min(1, Math.max(0, x / 22 + 0.5));
 
 /** A colourway, as what the scene is made of. */
 interface Dress {
@@ -318,6 +331,8 @@ export class BoardScene {
   private readonly held = new Set<number>();
   private readonly ghosts = new Map<number, number>();
   private readonly lamp = new Float32Array(SLOTS * 3);
+  /** Where the wave of a save is, across the board, and how dark it is ahead of it. */
+  private wave: { at: number; dusk: number; t: number; leaving: boolean; glad: boolean } | null = null;
   private pointer: { mode: 'key' | 'lean'; x: number; y: number; last: number | null } | null = null;
   /** Where the pointer went down, until it moves: then it's a drag, not a click. */
   private click: { x: number; y: number } | null = null;
@@ -329,7 +344,7 @@ export class BoardScene {
   /** Keys may still be on their way. */
   private keysBusy = true;
   /** The light last drawn: which picture of the simulation, on which switches. */
-  private shown = { version: -1, tone: null as Tone | null };
+  private shown = { version: -1, tone: null as Tone | null, by: null as Playing | null };
   /** The strips changed since the last picture, and when that was. */
   private stripsDue = false;
   private drawnAt = 0;
@@ -368,7 +383,7 @@ export class BoardScene {
     this.key.shadow.radius = 1.5;
     this.key.shadow.bias = -0.0012;
     this.key.shadow.normalBias = 0.05;
-    Object.assign(this.key.shadow.camera, { left: -11, right: 11, top: 7, bottom: -7, near: 1, far: 50 });
+    Object.assign(this.key.shadow.camera, { left: -12.5, right: 12.5, top: 7, bottom: -7, near: 1, far: 50 });
     this.key.position.set(-7, 15, -6);
 
     this.plate.receiveShadow = true;
@@ -416,6 +431,7 @@ export class BoardScene {
   update(next: SceneState): void {
     const prev = this.state;
     this.state = next;
+    if (prev && prev.cheers !== next.cheers) this.wave ??= { at: -0.15, dusk: 0, t: 0, leaving: true, glad: true };
     // Saved settings arrive just after the first ones. Until something is drawn, nothing has to move.
     if (!prev || !this.drawnAt) {
       this.begin(this.bodyOf(next.model.id));
@@ -469,7 +485,7 @@ export class BoardScene {
     if (down) {
       if (this.held.has(index)) return;
       this.held.add(index);
-      this.body.sim.press(index);
+      (this.state?.show ?? this.body.sim).press(index);
       this.typist.hush();
     } else {
       this.held.delete(index);
@@ -532,11 +548,12 @@ export class BoardScene {
     this.seen = body;
     this.scene.add(body.group);
     this.desk.add(body.pools);
-    const { model, shape, glow, bounce } = body;
+    const { model, shape, bar, glow, bounce } = body;
     const u = this.uniforms;
     u.uHalf.value.set(model.width / 2, model.height / 2);
     u.uCase.value.set(shape.x1 - model.width / 2, shape.z1 - model.height / 2);
-    u.uBars.value = model.slot ? 0 : 1;
+    u.uBars.value = hasBars(model) ? 1 : 0;
+    u.uBarAt.value.set(bar.back - model.height / 2, bar.front - bar.back, bar.at - bar.h / 2 + (bar.slope * model.height) / 2, bar.slope);
     u.uGlow.value = glow.texture;
     u.uGlowAt.value = glow.rect;
     u.uBounce.value = this.materials.pool.uniforms.uBounce.value = bounce.texture;
@@ -775,7 +792,7 @@ export class BoardScene {
   /** What a set of legends has to be painted again for. */
   private wording(): string {
     const { labels, editing, colorway, model } = this.state!;
-    return JSON.stringify([model.id, colorway.id, this.font, colorway.frontPrint && editing, labels?.size ? [...labels] : []]);
+    return JSON.stringify([model.id, colorway.id, this.font, (colorway.frontPrint || colorway.clearTops) && editing, labels?.size ? [...labels] : []]);
   }
 
   private print(set: number): void {
@@ -786,7 +803,8 @@ export class BoardScene {
     this.printed[set] = wording;
     this.uniforms.uPx.value.setComponent(set, pxOf(model));
     this.uniforms.uPrint.value.setComponent(set, colorway.frontPrint ? 1 : 0);
-    paintLegends(this.tops[set].image, model, colorway, this.font, labels);
+    this.uniforms.uClear.value.setComponent(set, colorway.clearTops && !editing ? 1 : 0);
+    paintLegends(this.tops[set].image, model, colorway, this.font, labels, editing);
     this.tops[set].needsUpdate = true;
     if (!colorway.frontPrint) return;
     paintFronts(this.fronts[set].image, model, this.font, labels, editing);
@@ -813,12 +831,13 @@ export class BoardScene {
     if (this.pace.frame(gap)) this.fit();
 
     let moving = this.stepFlight(dt);
+    const waving = this.stepWave(dt);
     const lights = this.stepLights(dt);
     moving = this.stepKeys(dt) || moving;
     moving = this.stepCamera(dt) || moving;
     moving = this.stepRoom(dt) || moving;
-    if (moving || lights || this.dirty || (this.stripsDue && now - this.drawnAt >= (this.body.sim.still ? STRIPS_WAIT.alone : STRIPS_WAIT.along))) this.draw(now);
-    if (moving || this.stripsDue || this.playing()) this.frame = requestAnimationFrame(this.tick);
+    if (moving || lights || this.dirty || (this.stripsDue && now - this.drawnAt >= (this.body.sim.still && !this.state.show ? STRIPS_WAIT.alone : STRIPS_WAIT.along))) this.draw(now);
+    if (moving || waving || this.stripsDue || this.playing()) this.frame = requestAnimationFrame(this.tick);
   };
 
   private draw(now: number): void {
@@ -831,15 +850,56 @@ export class BoardScene {
 
   /** Whether the lights go on changing by themselves. */
   private playing(): boolean {
-    const { strips, model } = this.state!;
-    return !this.body.sim.still || stripsOf(model).some((id) => stripMoves(strips[id]));
+    const { strips, model, show } = this.state!;
+    return show !== null || !this.body.sim.still || stripsOf(model).some((id) => stripMoves(strips[id]));
+  }
+
+  /** Follows a save from left to right. Its lead is the progress, but it never jumps, and it always gets to the end. */
+  private stepWave(dt: number): boolean {
+    const { saving, failed } = this.state!;
+    if (saving !== null && (!this.wave || this.wave.leaving)) this.wave = { at: -0.15, dusk: 0, t: 0, leaving: false, glad: false };
+    const w = this.wave;
+    if (!w) return false;
+    w.t += dt;
+    this.keysBusy = true;
+    // One last picture without it.
+    this.shown.version = -1;
+    w.leaving = saving === null;
+    if (saving !== null) {
+      w.dusk = approach(w.dusk, 1, dt, 9);
+      w.at += Math.min(WAVE.speed, Math.max(0, mix(-0.02, 0.94, saving) - w.at) * 7) * dt;
+    } else if (failed) {
+      w.dusk = approach(w.dusk, 0, dt, 7, 0.02);
+      if (!w.dusk) this.wave = null;
+    } else {
+      if (!w.glad) w.dusk = approach(w.dusk, 1, dt, 9);
+      w.at += WAVE.rush * dt * (w.glad ? 0.6 : 1);
+      if (w.at > 1.2) this.wave = null;
+    }
+    return true;
+  }
+
+  /** How high the wave is at a place across the board, 0–1. It breathes, so waiting doesn't look like being stuck. */
+  private crest(x: number): number {
+    const w = this.wave;
+    if (!w || (w.leaving && this.state!.failed)) return 0;
+    const off = (across(x) - w.at) / WAVE.width;
+    return Math.exp(-off * off) * (w.leaving ? 1 : 0.8 + 0.2 * Math.sin(w.t * 7));
+  }
+
+  /** The share of its own light a place keeps: all of it once the wave has been there. */
+  private kept(x: number): number {
+    const w = this.wave;
+    if (!w) return 1;
+    const ahead = Math.min(1, Math.max(0, (across(x) - w.at) / WAVE.width + 0.5));
+    return 1 - ahead * w.dusk * (1 - WAVE.dusk);
   }
 
   private stepLights(dt: number): boolean {
     const { body, flight, lamp } = this;
-    const { lighting, tone } = this.state!;
+    const { lighting, tone, show } = this.state!;
     const { sim, ledData } = body;
-    if (effectInfo(lighting.effect).reactive && !this.calm && !flight) {
+    if (!show && effectInfo(lighting.effect).reactive && !this.calm && !flight) {
       const ghost = this.typist.step(dt, lighting.effect);
       if (ghost !== null) {
         this.ghosts.set(ghost, 0.11);
@@ -847,18 +907,24 @@ export class BoardScene {
         sim.press(ghost);
       }
     }
-    const rgb = sim.step(this.calm ? dt * 0.3 : dt, lighting);
+    const pace = this.calm ? dt * 0.3 : dt;
+    // The animation is laid out for the board that is coming, and both of them have it.
+    if (show) show.step(pace);
+    else sim.step(pace, lighting);
+    const { out: rgb, version } = show ?? sim;
     if (this.stepStrips(dt)) this.stripsDue = true;
-    if (!flight && this.shown.version === sim.version && this.shown.tone === tone) return false;
-    this.shown = { version: sim.version, tone };
+    if (!flight && this.shown.version === version && this.shown.tone === tone && this.shown.by === show) return false;
+    this.shown = { version, tone, by: show };
 
     let changed = false;
     for (let i = 0; i < body.model.keys.length; i++) {
       light(tone, rgb, lamp, i * 3);
       // Landing on their switches, they come on one after the other.
-      const on = flight ? rising(flight.plan, flight.t, across(body.felt[i].position.x)) : 1;
+      const { x } = body.felt[i].position;
+      const on = (flight ? rising(flight.plan, flight.t, across(x)) : 1) * this.kept(x);
+      const crest = this.crest(x) * 0.85;
       for (let c = 0; c < 3; c++) {
-        const v = lamp[i * 3 + c] * on + (flight ? flight.lamps[i * 4 + c] * fading(flight.t) : 0);
+        const v = lamp[i * 3 + c] * on * (1 - crest) + crest + (flight ? flight.lamps[i * 4 + c] * fading(flight.t) : 0);
         if (Math.abs(ledData[i * 4 + c] - v) > 0.0015) changed = true;
         ledData[i * 4 + c] = v;
       }
@@ -888,7 +954,7 @@ export class BoardScene {
       const { sim, data, texture } = this.strips[id];
       const rgb = sim.step(this.calm ? dt * 0.3 : dt, strips[id], lighting);
       // An unlit strip is a piece of plastic: grey in the badge or its slot, smoked in the sides.
-      const flat = id === 'badge' || !!model.slot;
+      const flat = id === 'badge' || !hasBars(model);
       if (flat) OFF.copy(this.worn.colors.bar);
       else OFF.set(SMOKE);
       const lights = flat ? 1 : 0.35 + 0.65 * (1 - this.room);
@@ -940,7 +1006,7 @@ export class BoardScene {
       };
       step(KEY.hover, this.hovered === key.index || hinted.has(key.index) ? 1 : 0, 20);
       step(KEY.mark, selected ? 1 : 0, 16);
-      if (!step(KEY.y, Math.fround(CAP_Y + (selected ? LIFT : 0) - (down ? TRAVEL : 0)), down ? 40 : 18)) return;
+      if (!step(KEY.y, Math.fround(CAP_Y + (selected ? LIFT : 0) - TRAVEL * Math.max(down ? 1 : 0, this.calm ? 0 : this.crest(body.felt[slot].position.x))), down ? 40 : 18)) return;
       moved = true;
     });
     if (moved) this.renderer.shadowMap.needsUpdate = true;
@@ -1106,10 +1172,16 @@ export class BoardScene {
     const at = new THREE.Vector3();
     const { ray } = this.raycaster;
     const { places, shape, model, meshes } = this.body;
-    const near = places.badge.at;
-    const reach = model.slot ? { x: 0.3, z: model.slot.h / 2 + 0.15 } : { x: BADGE.w / 2, z: 0.32 };
-    if (ray.intersectPlane(TOP, at) && Math.abs(at.x - near.x) < reach.x && Math.abs(at.z - near.z) < reach.z) return model.slot ? stripsOf(model)[0] : 'badge';
-    if (model.slot) return null;
+    const [flat, reach] = model.slot
+      ? [stripsOf(model)[0], { x: 0.3, z: model.slot.h / 2 + 0.15 }]
+      : model.badge
+        ? (['badge', { x: BADGE.w / 2, z: 0.32 }] as const)
+        : [null, { x: 0, z: 0 }];
+    if (flat) {
+      const near = places[flat].at;
+      if (ray.intersectPlane(TOP, at) && Math.abs(at.x - near.x) < reach.x && Math.abs(at.z - near.z) < reach.z) return flat;
+    }
+    if (!hasBars(model)) return null;
     // Most of the way it's plain that nothing out there is hit, whatever the height.
     const side = shape.x1 - model.width / 2;
     const out = (y: number) => Math.abs(ray.origin.x + (ray.direction.x * (y - ray.origin.y)) / ray.direction.y);

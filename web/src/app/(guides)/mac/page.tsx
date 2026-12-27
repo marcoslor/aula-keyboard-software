@@ -32,7 +32,7 @@ export default function Page() {
 
       <h2>Turn on Mac mode</h2>
       <p>
-        Hold Fn and press E for Mac mode, or W to go back to Windows mode. Some versions use other keys, so check your manual if nothing happens. You can
+        Hold Fn and press E for Mac mode, or W to go back to Windows mode. On the F65 Pro it’s D and S, and the F65 has no key for it. If nothing happens, check your manual. You can
         also change any single key in the app, under Keys.
       </p>
 

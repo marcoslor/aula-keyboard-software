@@ -9,6 +9,7 @@ import type { Link, LogEntry } from '@/lib/hid/transport';
 import { DEFAULT_MODEL, MODELS, type ModelId } from '@/lib/models';
 import { paintsOf, type Paint } from '@/lib/paints';
 import { SCENES } from '@/lib/scenes';
+import { ShowSim, type Playing, type ShowId, type ShowSettings } from '@/lib/shows';
 import { UNMATCHED, levelsFor, toneOf, type Calibration, type Match, type Tone } from '@/lib/tone';
 import {
   changesBetween,
@@ -30,6 +31,8 @@ import {
   type Draft,
   type SavedDraft,
 } from './draft';
+import { STRANGER, askedNow, cameBy, mayAsk, type Fondness } from './fondness';
+import { play } from './player';
 
 export const MODES = [
   { id: 'light', name: 'Light' },
@@ -104,8 +107,14 @@ export interface Matching {
   settled: readonly number[];
 }
 
-/** What Light has open. The keys have two shelves: effects and paint. Opening one changes nothing. */
-export type Zone = 'keys' | 'paint' | 'looks' | StripId;
+/** What Light has open. The keys have three shelves: effects, paint and live animations. Opening one changes nothing. */
+export type Zone = 'keys' | 'paint' | 'live' | 'looks' | StripId;
+
+/** An animation the computer plays on the keyboard. */
+export interface Live {
+  id: ShowId;
+  show: Playing;
+}
 
 /** What Board has open. */
 export type BoardView = 'settings' | 'colours' | 'setups' | 'log';
@@ -163,6 +172,11 @@ interface State extends Shelf {
   selection: ReadonlySet<number>;
   /** What the thing under the pointer would look like, played on the board until it leaves. */
   trying: Draft | null;
+  /** An animation playing on the keys. It isn't part of the draft, because the keyboard can't keep it. */
+  live: Live | null;
+  /** The same, only on the board, while pointed at. */
+  tryingLive: Live | null;
+  showSettings: ShowSettings;
   /** Keys the thing under the pointer would change. */
   hinted: ReadonlySet<number>;
   layer: LayerId;
@@ -174,6 +188,13 @@ interface State extends Shelf {
   macro: number;
 
   device: Device;
+  /** Changes are on their way to the keyboard. It can't take key presses then, and this page takes no edits. */
+  saving: boolean;
+  fondness: Fondness;
+  /** The question about a coffee is on screen. */
+  asking: boolean;
+  /** Goes up with every reason for the board to celebrate. */
+  cheers: number;
   notice: Notice | null;
   log: LogEntry[];
 }
@@ -184,10 +205,13 @@ interface Actions {
   setMode(mode: Mode): void;
   setColorway(id: ColorwayId): void;
   toggleRoom(dimNow: boolean): void;
-  set(patch: Partial<Pick<State, 'zone' | 'scene' | 'boardView' | 'matchHint' | 'gauge' | 'coloring' | 'selection' | 'trying' | 'hinted' | 'size' | 'layer' | 'tool' | 'brush' | 'brush2' | 'macro' | 'notice'>>): void;
+  set(patch: Partial<Pick<State, 'zone' | 'scene' | 'boardView' | 'matchHint' | 'gauge' | 'coloring' | 'selection' | 'trying' | 'tryingLive' | 'showSettings' | 'hinted' | 'size' | 'layer' | 'tool' | 'brush' | 'brush2' | 'macro' | 'notice' | 'fondness' | 'asking' | 'cheers'>>): void;
 
   /** Turns a light off, or back on as it was. */
   toggleLight(light: 'keys' | StripId): void;
+  startShow(id: ShowId): void;
+  /** The keyboard's own lighting is back a moment later. */
+  stopShow(): void;
   /** Edits with the same `stroke` become one undo step. */
   edit(change: (d: Draft) => Draft, stroke?: string): void;
   endStroke(): void;
@@ -204,6 +228,8 @@ interface Actions {
   reconnect(arrived?: HIDDevice): Promise<void>;
   /** Connects first if need be. */
   write(): Promise<void>;
+  /** Counts today, for `fondness`. */
+  greet(): void;
   /** Picks up settings changed on the keyboard itself. */
   refresh(): Promise<void>;
   /** Stops waiting for a sleeping keyboard. */
@@ -250,10 +276,14 @@ export const NO_KEYS: ReadonlySet<number> = new Set();
 const UNDO_LIMIT = 100;
 const LOG_LIMIT = 400;
 const HISTORY_LIMIT = 30;
+/** A save is on screen for at least this long. */
+const SAVING_MS = 700;
+const ASK_MS = 1800;
 /** How long a deletion stays on screen, with its Undo. */
 const REMOVED_MS = 8000;
 
 // Live handles, kept out of React state.
+let player: ReturnType<typeof play> | null = null;
 let keyboard: Keyboard | null = null;
 let handle: HIDDevice | null = null;
 let stroke: string | null = null;
@@ -302,8 +332,8 @@ const benches = new Map<ModelId, Pick<State, 'base' | 'draft' | 'past' | 'future
 /** What the browser remembers: what people made, and where they were. */
 const KEPT = [
   ...SHELF,
-  ...(['model', 'shelves', 'calibrations', 'matchHint'] as const),
-  ...(['mode', 'zone', 'boardView', 'tool', 'size', 'brush', 'brush2'] as const),
+  ...(['model', 'shelves', 'calibrations', 'matchHint', 'fondness'] as const),
+  ...(['mode', 'zone', 'boardView', 'tool', 'size', 'brush', 'brush2', 'showSettings'] as const),
 ] as const;
 
 export const useStore = create<State & Actions>()(
@@ -479,11 +509,17 @@ export const useStore = create<State & Actions>()(
         keepPaint(from, to);
       };
 
+      /** Other light for the keys takes the place of an animation. */
+      const makeWay = (from: Draft, to: Draft) => {
+        if (from.config.effect !== to.config.effect || from.keyColors !== to.keyColors) get().stopShow();
+      };
+
       const step = (from: 'past' | 'future', to: 'past' | 'future') => {
         const s = get();
         const target = s[from][s[from].length - 1];
         if (!target) return;
         stroke = null;
+        makeWay(s.draft, target);
         set({ draft: target, [from]: s[from].slice(0, -1), [to]: [...s[to], s.draft] } as Partial<State>);
         followPaint(s.draft, target);
       };
@@ -532,6 +568,9 @@ export const useStore = create<State & Actions>()(
         coloring: false,
         selection: new Set(),
         trying: null,
+        live: null,
+        tryingLive: null,
+        showSettings: { brightness: 4, speed: 2, text: 'Hello' },
         hinted: NO_KEYS,
         layer: 0,
         tool: 'brush',
@@ -541,13 +580,17 @@ export const useStore = create<State & Actions>()(
         macro: 0,
 
         device: NO_DEVICE,
+        saving: false,
+        fondness: STRANGER,
+        asking: false,
+        cheers: 0,
         notice: null,
         log: [],
 
         setMode: (mode) => {
           if (get().matching) void get().endMatching();
           const { removed } = get();
-          set({ mode, layer: 0, removed: removed && { ...removed, shown: false }, trying: null, room: 'auto', coloring: false, selection: new Set(), hinted: NO_KEYS });
+          set({ mode, layer: 0, removed: removed && { ...removed, shown: false }, trying: null, tryingLive: null, room: 'auto', coloring: false, selection: new Set(), hinted: NO_KEYS });
         },
         useModel: (id) => {
           const s = get();
@@ -557,16 +600,19 @@ export const useStore = create<State & Actions>()(
           const shelves = { ...s.shelves, [s.model]: Object.fromEntries(SHELF.map((k) => [k, s[k]])) as unknown as Shelf };
           const strips = MODELS[id].strips;
           const zone = s.zone === 'badge' || s.zone === 'edge' ? (strips[s.zone] ? s.zone : strips.badge ? 'badge' : 'edge') : s.zone;
-          set({ ...newShelf(id), ...shelves[id], model: id, shelves, zone, selection: new Set(), hinted: NO_KEYS, trying: null, layer: 0, macro: 0, scene: null, removed: null, gauge: null, wasOn: {} });
+          set({ ...newShelf(id), ...shelves[id], model: id, shelves, zone, selection: new Set(), hinted: NO_KEYS, trying: null, tryingLive: null, layer: 0, macro: 0, scene: null, removed: null, gauge: null, wasOn: {} });
           const then = known();
           set(benches.get(id) ?? { base: then, draft: then, past: [], future: [] });
+          // It goes on, laid out for this one.
+          if (s.live) get().startShow(s.live.id);
         },
         setColorway: (colorway) => set({ colorway }),
         toggleRoom: (dimNow) => set({ room: dimNow ? 'lit' : 'dim' }),
         set: (patch) => set(patch),
 
         toggleLight: (light) => {
-          const { wasOn, draft, edit, gauge } = get();
+          const { wasOn, draft, edit, gauge, stopShow } = get();
+          if (light === 'keys') stopShow();
           const strip = light === 'keys' ? null : light;
           const now = strip ? draft.config.strip(strip).mode : draft.config.effect;
           // Both use 0 for off.
@@ -575,12 +621,25 @@ export const useStore = create<State & Actions>()(
           if (strip === 'badge' && gauge === 'on') set({ gauge: 'left' });
           edit((d) => editConfig(d, (c) => (strip ? c.setStrip(strip, shining({ ...c.strip(strip), mode: next })) : (c.effect = next))));
         },
+        startShow: (id) => {
+          const model = MODELS[get().model];
+          player?.stop(true);
+          player = play(new ShowSim(model, id, () => get().showSettings, Date.now() % 100_000), model, () => (get().device.status === 'ready' ? keyboard : null));
+          set({ live: { id, show: player.show }, tryingLive: null });
+        },
+        stopShow: () => {
+          if (!player) return;
+          player.stop();
+          player = null;
+          set({ live: null });
+        },
         edit: (change, id) => {
           const { draft, past } = get();
           const next = change(draft);
           if (next === draft) return;
           const joins = id !== undefined && id === stroke;
           stroke = id ?? null;
+          makeWay(draft, next);
           set({ draft: next, past: joins ? past : [...past.slice(-UNDO_LIMIT), draft], future: [] });
           keepPaint(draft, next);
         },
@@ -637,6 +696,7 @@ export const useStore = create<State & Actions>()(
           if (!keyboard && get().device.status === 'none') await get().connect();
           const { draft, base, device, matching } = get();
           if (!keyboard || device.status !== 'ready' || matching || differencesNone(base, draft)) return;
+          set({ saving: true });
           // These are written whole, so what is there has to be known first.
           const { layers = [], macros } = changesBetween(base, draft);
           const needed = PARTS.filter((p) => unchecked.has(p) && (p === 'macros' ? macros : layers.some((l) => p === `layer${l.id}`)));
@@ -644,16 +704,20 @@ export const useStore = create<State & Actions>()(
             patchDevice({ status: 'writing', progress: 0 });
             const kb = keyboard;
             for (const part of needed) if (unchecked.has(part)) await checkPart(kb, part);
-            if (keyboard !== kb) return;
+            if (keyboard !== kb) {
+              set({ saving: false });
+              return;
+            }
             patchDevice({ status: 'ready' });
             if (needed.some((p) => unchecked.has(p))) {
-              set({ notice: { kind: 'error', text: 'Your keyboard’s current keys and macros didn’t come through over Bluetooth, and saving now could overwrite some. Try again, or use the dongle.' } });
+              set({ saving: false, notice: { kind: 'error', text: 'Your keyboard’s current keys and macros didn’t come through over Bluetooth, and saving now could overwrite some. Try again, or use the dongle.' } });
               return;
             }
             return get().write();
           }
           try {
-            const now = await send(base, draft);
+            // Over in a blink, nobody would know what that was.
+            const [now] = await Promise.all([send(base, draft), new Promise((r) => setTimeout(r, SAVING_MS))]);
             const said = summary(differences(base, draft));
             remember(now, said || 'Saved');
             set((s) => ({
@@ -662,12 +726,17 @@ export const useStore = create<State & Actions>()(
               borrowed: null,
               draft: s.draft === draft ? now : s.draft,
               known: saveDraft(now),
+              saving: false,
+              fondness: { ...s.fondness, saves: s.fondness.saves + 1 },
               notice: { kind: 'done', text: 'Saved to your keyboard' },
             }));
+            // Something just worked, so it's a good moment. After the board is done with it.
+            if (mayAsk(get().fondness)) setTimeout(() => set((s) => ({ asking: true, fondness: askedNow(s.fondness) })), ASK_MS);
           } catch (e) {
-            set({ notice: { kind: 'error', text: explain(e) } });
+            set({ saving: false, notice: { kind: 'error', text: explain(e) } });
           }
         },
+        greet: () => set((s) => ({ fondness: cameBy(s.fondness) })),
         refresh: async () => {
           if (refreshing !== 'no') {
             refreshing = 'again';
@@ -703,12 +772,13 @@ export const useStore = create<State & Actions>()(
           keyboard?.close();
           keyboard = null;
           handle = null;
-          set({ device: NO_DEVICE, matching: null });
+          set({ device: NO_DEVICE, matching: null, saving: false });
         },
 
         startMatching: async (another = false) => {
           const { base, device, calibrations, calibration, matching, mode } = get();
           if (!keyboard || device.status !== 'ready' || matching) return;
+          get().stopShow();
           const test = testDraft(base);
           const now = (!another && calibrations.find((c) => c.id === calibration)) || UNMATCHED;
           // Kept in the browser too, in case this page closes before it's over.
@@ -756,6 +826,7 @@ export const useStore = create<State & Actions>()(
           get().calibration === id ? remove('calibrations', id, { calibration: null }, { calibration: id }) : remove('calibrations', id),
 
         usePaint: (paint, keyColors) => {
+          get().stopShow();
           const { draft, paints } = get();
           // Paint that came with the keyboard has no tile of its own yet, and shouldn't be lost.
           if (draft.keyColors.size && !paintIn(draft, paints, toneOf(get().calibrations.find((c) => c.id === get().calibration) ?? UNMATCHED))) {
@@ -805,6 +876,7 @@ export const useStore = create<State & Actions>()(
           const look = get().looks.find((l) => l.id === id);
           if (!look) return;
           set({ scene: id });
+          get().stopShow();
           get().edit((d) => withLook(d, loadDraft(look.data)));
         },
         updateLook: (id) => set((s) => ({ looks: s.looks.map((l) => (l.id === id ? { ...l, at: Date.now(), data: saveDraft(s.draft) } : l)) })),
@@ -873,8 +945,8 @@ export const useStore = create<State & Actions>()(
 );
 
 /** The keys take paint. Choosing an effect, here or on the keyboard, closes the tools. */
-export const isPainting = (s: Pick<State, 'mode' | 'zone' | 'draft'>): boolean =>
-  s.mode === 'light' && s.zone === 'paint' && s.draft.config.effect === EFFECT_PER_KEY;
+export const isPainting = (s: Pick<State, 'mode' | 'zone' | 'draft' | 'live'>): boolean =>
+  s.mode === 'light' && s.zone === 'paint' && !s.live && s.draft.config.effect === EFFECT_PER_KEY;
 
 /** Choosing a light means wanting to see it, so one that was turned all the way down comes back up. */
 export const shining = (s: Strip): Strip => (s.mode && !s.brightness ? { ...s, brightness: LEVELS - 1 } : s);

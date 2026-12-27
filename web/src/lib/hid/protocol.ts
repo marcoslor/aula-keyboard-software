@@ -27,6 +27,8 @@ export const CMD = {
   getPalette: 0x49,
   /** The OEM driver asks this for the profile. This keyboard answers with its battery. */
   getBattery: 0x4a,
+  /** A picture for the keys, shown at once and never stored. */
+  show: 0x88,
 } as const;
 
 export const CONFIG_SIZE = 128;
@@ -158,6 +160,44 @@ export class Reassembler {
   }
 }
 
+// ── Pictures ────────────────────────────────────────────────────────────────
+
+/**
+ * What the keys show, sent live. Nothing answers and nothing is stored: about
+ * two seconds after the last one the keyboard goes back to its own lighting.
+ */
+export type Picture = ReadonlyMap<number, RGB>;
+
+/** The keyboard gathers one in 200 bytes, and drops it if a packet is missing. */
+const PICTURE_PACKETS = 14;
+
+/** Keys by colour: `R G B count index…`. Those left out go dark. */
+export function encodePicture(picture: Picture): Uint8Array {
+  const groups = new Map<string, number[]>();
+  for (const [key, rgb] of picture) {
+    if (!rgb.some(Boolean)) continue;
+    const same = groups.get(String(rgb));
+    if (same) same.push(key);
+    else groups.set(String(rgb), [...rgb, key]);
+  }
+  return Uint8Array.from([...groups.values()].flatMap(([r, g, b, ...keys]) => [r, g, b, keys.length, ...keys]));
+}
+
+export function picturePackets(picture: Picture): Uint8Array[] {
+  const data = encodePicture(picture);
+  if (data.length > PICTURE_PACKETS * FRAME_DATA) throw new RangeError('Too many colours for one picture');
+  // One colour for every key has a form of its own, and a dark one needs it.
+  if (!data.length) return [buildFrame(CMD.show, 1, 0, 2, [0, 0, 0])];
+  return packetize(CMD.show, 1, data);
+}
+
+/** Over the cable: every LED in turn, dark or not. */
+export function wiredPicture(picture: Picture): Uint8Array {
+  const data = new Uint8Array(PLANE * 3);
+  for (const [key, rgb] of picture) data.set(rgb, key * 3);
+  return data;
+}
+
 // ── Wired framing (USB-C, feature report 0x06, 520 bytes) ───────────────────
 
 export const WIRED_REPORT_ID = 0x06;
@@ -171,6 +211,7 @@ const WIRED_CMD: Record<number, number> = {
   [CMD.setMacros]: 0x05,
   [CMD.setKeyColors]: 0x06,
   [CMD.setPalette]: 0x0a,
+  [CMD.show]: 0x08,
 };
 
 /** Maps a wireless command to its wired number. Wired reads set bit 7. */

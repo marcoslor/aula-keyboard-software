@@ -5,12 +5,12 @@ import { MODEL_LIST, modelOf, stripsOf } from './models';
 test('every keyboard is told apart by its answer', () => {
   for (const m of MODEL_LIST) for (const code of m.codes) expect(modelOf(code)).toBe(m);
   // One the app can't use is still called by its name, and a stranger by none.
-  expect(modelOf([3, 0, 0, 0, 1, 0x58])).toBe('F99 Pro');
+  expect(modelOf([3, 0, 0, 0, 1, 0x91])).toBe('F75 with Korean keys');
   expect(modelOf([3, 0, 0, 0, 9, 9])).toBeNull();
 });
 
 test('the number of keys is the one on the box', () => {
-  expect(Object.fromEntries(MODEL_LIST.map((m) => [m.id, m.keys.length]))).toEqual({ f75: 80, f87pro: 87, f87: 87, f99: 99 });
+  expect(Object.fromEntries(MODEL_LIST.map((m) => [m.id, m.keys.length]))).toEqual({ f75: 80, f87pro: 87, f87: 87, f99: 99, f99pro: 99, f108: 108, f65: 67, f65pro: 66 });
 });
 
 describe.each(MODEL_LIST.map((m) => [m.name, m] as const))('%s', (_, m) => {

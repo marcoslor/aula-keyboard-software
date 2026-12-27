@@ -7,15 +7,20 @@ import { keyFor, label } from './shortcuts';
 
 const NEXT_EFFECT = 0x08000000;
 const NEXT_COLOR = 0x08020000;
+const BLUETOOTH_1 = 0x07000005;
+const WINDOWS = 0x07000018;
+const MAC = 0x0700001a;
 
-const STRIP_KEYS = ['ShiftLeft', 'KeyZ', 'ControlLeft', 'ShiftRight', 'Slash', 'AltRight', 'ControlRight'];
+const STRIP_KEYS = ['ShiftLeft', 'KeyZ', 'AltLeft', 'ControlLeft', 'ShiftRight', 'Slash', 'Period', 'Comma', 'AltRight', 'ControlRight'];
 const groupsOf = (model: Model) => {
   const compact = !model.byCode.has('Insert');
+  const lights = keyFor(model, NEXT_EFFECT) === '\\' ? ['Tab', 'Backslash'] : ['Insert', 'Delete'];
+  const small = !model.byCode.has('F1');
   return [
-    { name: 'Lighting', keys: [...(compact ? ['Tab', 'Backslash'] : ['Insert', 'Delete']), 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ...STRIP_KEYS] },
-    { name: 'Connection and system', keys: ['Backquote', 'Digit1', 'Digit2', 'Digit3', 'KeyW', 'KeyE', 'KeyR', 'KeyQ', 'KeyB', 'MetaLeft', 'Escape'] },
-    ...(compact ? [{ name: 'Keys it has no room for', keys: ['Delete', 'End', 'KeyU', 'KeyI', 'KeyO'] }] : []),
-    { name: 'Media and shortcuts', keys: Array.from({ length: 12 }, (_, i) => `F${i + 1}`) },
+    { name: 'Lighting', keys: [...lights, 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ...STRIP_KEYS] },
+    { name: 'Connection and system', keys: ['Backquote', ...(small ? [] : ['Digit1', 'Digit2', 'Digit3']), 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyQ', 'KeyA', 'KeyS', 'KeyD', 'KeyB', 'MetaLeft', 'Escape'] },
+    ...(compact ? [{ name: 'Keys it has no room for', keys: ['Delete', 'End', 'KeyU', 'KeyI', 'KeyO', 'KeyK', 'KeyL', 'ScrollLock', 'LaunchApp2', 'Home', 'PageUp', 'PageDown'] }] : []),
+    { name: small ? 'F keys' : 'Media and shortcuts', keys: small ? [...Array.from({ length: 10 }, (_, i) => `Digit${(i + 1) % 10}`), 'Minus', 'Equal'] : Array.from({ length: 12 }, (_, i) => `F${i + 1}`) },
   ];
 };
 
@@ -29,10 +34,12 @@ function Shortcuts({ model }: { model: Model }) {
           {keys.flatMap((code) => {
             const key = model.byCode.get(code)!;
             const does = key && model.factory[1].get(key.index);
-            return does ? (
+            const name = does && describe(does, [], model.strips).name;
+            // One of the F65's isn't known.
+            return name && !name.startsWith('Unknown') ? (
               <tr key={code}>
                 <th scope="row">Fn + {label(key)}</th>
-                <td>{describe(does, [], model.strips).name}</td>
+                <td>{name}</td>
               </tr>
             ) : (
               []
@@ -101,6 +108,7 @@ export function KeyboardGuide({ id, name = MODELS[id].name, image = `/${id}.webp
       <ul>
         <li>RGB effects, with their colors, speed and brightness</li>
         <li>The color of each key</li>
+        <li>Live animations, like fire, a clock or a message that scrolls over the keys</li>
         <li>The {stripsOf(model).map((s) => model.strips[s]!.toLowerCase()).join(' and the ')}</li>
         <li>What any key does, including with Fn held</li>
         <li>Macros, recorded or typed</li>
@@ -127,7 +135,7 @@ export function KeyboardGuide({ id, name = MODELS[id].name, image = `/${id}.webp
             <th scope="row">
               <Link href="/bluetooth">Pair over Bluetooth</Link>
             </th>
-            <td>Hold Fn + 1 for about three seconds</td>
+            <td>Hold Fn + {keyFor(model, BLUETOOTH_1)} for about three seconds</td>
           </tr>
           <tr>
             <th scope="row">
@@ -135,12 +143,16 @@ export function KeyboardGuide({ id, name = MODELS[id].name, image = `/${id}.webp
             </th>
             <td>Fn + B</td>
           </tr>
-          <tr>
-            <th scope="row">
-              <Link href="/mac">Use it on a Mac</Link>
-            </th>
-            <td>Fn + E for Mac mode, Fn + W for Windows</td>
-          </tr>
+          {keyFor(model, MAC) && (
+            <tr>
+              <th scope="row">
+                <Link href="/mac">Use it on a Mac</Link>
+              </th>
+              <td>
+                Fn + {keyFor(model, MAC)} for Mac mode, Fn + {keyFor(model, WINDOWS)} for Windows
+              </td>
+            </tr>
+          )}
           <tr>
             <th scope="row">
               <Link href="/reset">Factory reset</Link>
@@ -159,7 +171,7 @@ export function KeyboardGuide({ id, name = MODELS[id].name, image = `/${id}.webp
 
       <h2>Colors</h2>
       <p>
-        The 3D keyboard comes in {colors.slice(0, -1).join('; ')}; and {colors.at(-1)}. Is yours another one? <a href={`${SITE.repo}/issues`}>Send us a photo</a>.
+        The 3D keyboard comes in {colors.length > 1 ? `${colors.slice(0, -1).join('; ')}; and ${colors.at(-1)}` : colors[0]}. Is yours another one? <a href={`${SITE.repo}/issues`}>Send us a photo</a>.
       </p>
     </>
   );

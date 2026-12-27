@@ -1,17 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { LAYERS, describe } from '@/lib/actions';
 import { COLORWAYS } from '@/lib/colorways';
 import { effectInfo } from '@/lib/effects';
 import { MODELS, type Model } from '@/lib/models';
 import { slotSide } from '@/scene/board-scene';
 import { EFFECT_PER_KEY, type Macro, type RGB } from '@/lib/hid/protocol';
+import { showName } from '@/lib/shows';
 import { lookOf, type Draft } from '@/state/draft';
 import { MODES, isPainting, lookName, useStore, type Mode } from '@/state/store';
 import { Board, keyName } from './Board';
 import { BoardPanel } from './BoardPanel';
 import { rgbToHex } from './color';
+import { Coffee } from './Coffee';
 import { HistoryMenu } from './HistoryMenu';
 import { useNarrow } from './hooks';
 import { KeyboardMenu } from './KeyboardMenu';
@@ -34,7 +36,7 @@ const PANELS: Record<Mode, () => React.ReactNode> = {
 };
 
 export function App() {
-  const { mode, zone, colorway, room, matching, model } = useStore();
+  const { mode, zone, colorway, room, matching, model, saving } = useStore();
   const painting = useStore(isPainting);
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1280, h: 560 });
@@ -57,6 +59,15 @@ export function App() {
     return () => o.disconnect();
   }, []);
 
+  // Nothing can be reached while it saves, and after that whatever was in use is again.
+  useLayoutEffect(() => {
+    if (!saving) return;
+    const was = document.activeElement;
+    return () => {
+      if (was instanceof HTMLElement && document.activeElement === document.body) requestAnimationFrame(() => was.focus({ preventScroll: true }));
+    };
+  }, [saving]);
+
   const insets = useMemo(() => {
     if (narrow) return { top: 108, bottom: 10, left: 12, right: 12 };
     const rim = Math.max(40, size.w * 0.07);
@@ -72,16 +83,21 @@ export function App() {
   const vars = Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])) as CSSProperties;
 
   return (
-    <div className="app" data-dim={dim} data-slim={strip !== null || undefined} data-colorway={colorway} style={vars}>
+    <div className="app" data-dim={dim} data-slim={strip !== null || undefined} data-colorway={colorway} data-saving={saving || undefined} aria-busy={saving} style={vars}>
       <main className="stage" ref={stage}>
         <Readout />
         <Board dim={dim} insets={insets} />
         <Header dim={dim} />
-        {painting && !matching && !narrow && <PaintTools />}
-        {strip && <StripStage id={strip} side={side} />}
+        <div className="lock" inert={saving}>
+          {painting && !matching && !narrow && <PaintTools />}
+          {strip && <StripStage id={strip} side={side} />}
+        </div>
         <SaveBar />
+        <Coffee />
       </main>
-      <Panel key={matching ? 'match' : mode} />
+      <div className="lock" inert={saving}>
+        <Panel key={matching ? 'match' : mode} />
+      </div>
     </div>
   );
 }
@@ -105,15 +121,16 @@ function useSceneName(draft: Draft): string | null {
 
 /** The giant word behind the keyboard: whatever is being edited right now. */
 function Readout() {
-  const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration } = useStore();
+  const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration, live, tryingLive, saving } = useStore();
   const painting = useStore(isPainting);
   const draft = trying ?? own;
   const scene = useSceneName(draft);
+  const showing = trying ? null : (tryingLive ?? live);
   const keys = [...selection];
   let word = '';
   let ink: RGB[] | null = null;
   // Up close to a strip there's no room behind the board.
-  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'looks')) word = scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
+  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'live' || zone === 'looks')) word = showing ? showName(showing.id) : scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
   if (painting) {
     word = tool === 'eraser' ? 'Eraser' : rgbToHex(brush);
     if (tool !== 'eraser') ink = [brush, tool === 'gradient' ? brush2 : brush];
@@ -145,8 +162,13 @@ function Readout() {
     ink = null;
   }
 
+  if (saving || notice?.kind === 'done') {
+    word = saving ? 'Saving' : 'Saved';
+    ink = null;
+  }
+
   return (
-    <p className="readout" aria-hidden style={{ '--n': Math.max(5, word.length) } as CSSProperties}>
+    <p className="readout" aria-hidden data-saving={saving || undefined} style={{ '--n': Math.max(5, word.length), '--progress': device.progress } as CSSProperties}>
       <span
         key={ink ? tool : word}
         className={ink ? 'inked' : undefined}
@@ -159,9 +181,9 @@ function Readout() {
 }
 
 function Header({ dim }: { dim: boolean }) {
-  const { mode, setMode } = useStore();
+  const { mode, setMode, saving } = useStore();
   return (
-    <header className="header">
+    <header className="header" inert={saving}>
       <h1 className="sr-only">AULA keyboard software</h1>
       <nav className="tabs" aria-label="Sections">
         {MODES.map((m) => (

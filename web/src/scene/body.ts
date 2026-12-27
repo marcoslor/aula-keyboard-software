@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { EffectSim } from '@/lib/effects';
 import type { StripId } from '@/lib/hid/protocol';
 import { stripsOf, type Model } from '@/lib/models';
-import { BAR, badgeGeometry, capsGeometry, caseOf, feltGeometry, knobGeometry, lightBarGeometry, pillGeometry, type CaseShape } from './geometry';
+import { badgeGeometry, barOf, capsGeometry, caseOf, feltGeometry, knobGeometry, lightBarGeometry, pillGeometry, type Bar, type CaseShape } from './geometry';
 import { BADGE } from './legends';
 import { LightMap } from './light-map';
 
@@ -27,8 +27,9 @@ export interface Pose {
 export const SLOTS = 128;
 /** How far a light bar reaches across the desk, in keys. */
 const REACH = 3.6;
-const BADGE_AT = { x: 15.25 + (3 - BADGE.w) / 2, z: 3.5 + BADGE.h / 2 };
 const SLOT_W = 0.095;
+/** Where the receiver sticks out of the back. */
+const RECEIVER: Partial<Record<Model['id'], number>> = { f99: 5.45, f99pro: 5.05, f108: 3.1, f65: 2.35, f65pro: 3.9 };
 /** Words about a slot stand on whichever side of the board is nearer. */
 export const slotSide = ({ slot, width }: Model): 'left' | 'right' => (slot && slot.x < width / 2 ? 'left' : 'right');
 
@@ -42,28 +43,38 @@ interface StripPlace {
 }
 
 /** The strips of a keyboard. Those it doesn't have get a place too, which nothing looks at. */
-function stripPlaces(model: Model, shape: CaseShape): Record<StripId, StripPlace> {
+function stripPlaces(model: Model, shape: CaseShape, bar: Bar): Record<StripId, StripPlace> {
   const { width, height, slot } = model;
-  if (slot) {
-    const at = new THREE.Vector3(slot.x - width / 2, 0, slot.y - height / 2);
+  const nowhere: StripPlace = { pose: { yaw: 0, pitch: 1.2, x: 0, z: 0, near: 1 }, at: new THREE.Vector3(), end: new THREE.Vector3() };
+  const inSlot = (): StripPlace => {
+    const at = new THREE.Vector3(slot!.x - width / 2, 0, slot!.y - height / 2);
     const side = slotSide(model) === 'left' ? -1 : 1;
     // The line runs over bare case: behind the keys, or between two rows of them.
-    const over = slot.y < 1 ? slot.y - slot.h / 2 : 1.18;
-    const place = {
-      pose: { yaw: 0, pitch: 1.2, x: at.x + (side < 0 ? 0.2 : 1.2), z: at.z + 0.4, near: 0.42 },
+    const over = slot!.y < 1 ? slot!.y - slot!.h / 2 : 1.18;
+    return {
+      pose: { yaw: 0, pitch: 1.2, x: at.x + (side < 0 ? 0.2 : 1.2), z: at.z + 0.4, near: 0.42 * (18.25 / Math.max(18.25, width)) },
       at,
       end: new THREE.Vector3(at.x + side * SLOT_W * 0.6, 0, over - height / 2),
     };
-    return { badge: place, edge: place };
-  }
-  const badge = new THREE.Vector3(16.75 - width / 2, 0, BADGE_AT.z - height / 2);
-  const edge = new THREE.Vector3(shape.x1 - width / 2, -0.72, (BAR.front + BAR.back) / 2 - height / 2);
+  };
+  const inBadge = (): StripPlace => {
+    const at = new THREE.Vector3(model.badge!.x + 1.5 - width / 2, 0, model.badge!.y + BADGE.h / 2 - height / 2);
+    return { pose: { yaw: 0, pitch: 1.2, x: at.x, z: model.badge!.y - 0.05 - height / 2, near: 0.4 * (18.25 / width) }, at, end: at.clone().add(new THREE.Vector3(1.1, 0, -0.107)) };
+  };
+  const inSides = (): StripPlace => {
+    const z = (bar.front + bar.back) / 2;
+    const at = new THREE.Vector3(shape.x1 - width / 2, bar.at + bar.slope * z, z - height / 2);
+    // The light bars are low in the sides, so this looks from low down. Of the two, it shows the right one.
+    return { pose: { yaw: 1.08, pitch: 0.2, x: shape.x1 - width / 2 - 2.35, z: 0.5, near: 0.56 * (18.25 / Math.max(16, width)) }, at, end: at.clone().add(new THREE.Vector3(0, -0.02, -1.2)) };
+  };
   return {
-    badge: { pose: { yaw: 0, pitch: 1.2, x: badge.x, z: 3.45 - height / 2, near: 0.4 }, at: badge, end: badge.clone().add(new THREE.Vector3(1.1, 0, -0.107)) },
-    // The light bars are tucked under the shell, so this looks from low down. Of the two, it shows the right one.
-    edge: { pose: { yaw: 1.08, pitch: 0.2, x: 7.2, z: 0.5, near: 0.56 }, at: edge, end: edge.clone().add(new THREE.Vector3(0, -0.1, -1.2)) },
+    badge: model.badge ? inBadge() : model.strips.badge ? inSlot() : nowhere,
+    edge: model.strips.edge ? (hasBars(model) ? inSides() : inSlot()) : nowhere,
   };
 }
+
+/** Its side lights are bars in the sides of the case, and not a slot between the keys. */
+export const hasBars = ({ strips, slot, badge }: Model): boolean => !!strips.edge && (!slot || !!badge);
 
 export interface BodyMaterials {
   /** The flat part of the top, and its edge. The same plastic, but only the edge changes shape. */
@@ -102,6 +113,7 @@ export interface Rect {
 
 export class Body {
   readonly shape: CaseShape;
+  readonly bar: Bar;
   readonly places: Record<StripId, StripPlace>;
   readonly sim: EffectSim;
   /** The case and what's set into it, around the middle of the board. */
@@ -127,7 +139,8 @@ export class Body {
   ) {
     const { width, height, keys } = model;
     const shape = (this.shape = caseOf(model));
-    this.places = stripPlaces(model, shape);
+    this.bar = barOf(model, shape);
+    this.places = stripPlaces(model, shape, this.bar);
     this.sim = new EffectSim(model);
     this.glow = new LightMap(model, 0.75, 8, 0.34, 0.02, this.ledTexture);
     this.bounce = new LightMap(model, 4, 2, 1.05, 0.03, this.ledTexture);
@@ -151,8 +164,10 @@ export class Body {
     const i = shape.deckInset;
     this.slab = { x0: shape.x0 + i - width / 2, x1: shape.x1 - i - width / 2, z0: shape.z0 + i - height / 2, z1: shape.z1 - i - height / 2 };
 
-    if (model.slot) this.fitTray(model.slot);
-    else this.fitF87();
+    if (model.case === 'tray') this.fitTray();
+    if (model.slot) this.fitSlot(model.slot);
+    if (model.badge) this.fitBadge(model.badge);
+    if (hasBars(model)) this.fitBars();
     this.fitLocks();
   }
 
@@ -172,13 +187,16 @@ export class Body {
     this.fittings.push({ mesh, y: mesh.position.y, sinks });
   }
 
-  /** What stands out on the F75 and F99: a light slot between the keys, lock lights, and a knob. */
-  private fitTray(slot: { x: number; y: number; h: number }): void {
+  private fitSlot(slot: { x: number; y: number; h: number }): void {
     const { model, materials } = this;
     this.fit(pillGeometry(SLOT_W + 0.022, slot.h + 0.022), materials.lens, slot.x, 0.003, slot.y);
     this.fit(pillGeometry(SLOT_W, slot.h), materials[stripsOf(model)[0] === 'badge' ? 'badgeStrip' : 'edgeStrip'], slot.x, 0.006, slot.y);
-    // The receiver, kept in the back.
-    this.fit(new THREE.BoxGeometry(0.72, 0.24, 0.3), materials.back, model.id === 'f99' ? 5.45 : 5.05, -0.36, this.shape.z0 - 0.02, { casts: true });
+  }
+
+  /** What stands out on a tray: the receiver, kept in the back, and a knob. */
+  private fitTray(): void {
+    const { model, materials } = this;
+    this.fit(new THREE.BoxGeometry(0.72, 0.24, 0.3), materials.back, RECEIVER[model.id] ?? 5.05, -0.36, this.shape.z0 - 0.02, { casts: true });
     if (!model.knob) return;
     const { ring, cap } = knobGeometry();
     this.fit(ring, materials.ring, model.knob.x, 0, model.knob.y, { casts: true, sinks: 0.62 });
@@ -194,23 +212,34 @@ export class Body {
       this.fit(pillGeometry(w, h), materials.lens, x, 0.003, z);
       this.fit(pillGeometry(w - 0.032, h - 0.032), m, x, 0.006, z);
     };
-    light(0.095, 0.17, materials.capsLock, model.slot ? -0.16 : -0.17, caps.y + 0.49);
+    if (model.locks) {
+      const { x, y } = model.locks;
+      // Num Lock, Caps Lock, and Win lock, which a page can't see.
+      [materials.numLock, materials.capsLock, materials.lens].forEach((m, i) => light(0.17, 0.095, m, x, y[i]));
+      return;
+    }
+    light(0.095, 0.17, materials.capsLock, model.case === 'tray' ? -0.16 : -0.17, caps.y + 0.49);
     const num = model.byCode.get('NumLock');
-    if (num) light(0.17, 0.095, materials.numLock, num.x + 0.5, num.y - 0.18);
+    if (num) light(0.17, 0.095, materials.numLock, num.x + 0.5, num.y - 0.12);
   }
 
-  private fitF87(): void {
-    const { model, shape, materials } = this;
-    this.fit(badgeGeometry(BADGE.w, BADGE.h), materials.badge, BADGE_AT.x, 0.006, BADGE_AT.z);
-    this.fit(badgeGeometry(1.6, 0.075), materials.badgeStrip, BADGE_AT.x + 1.14, 0.012, BADGE_AT.z - 0.107);
+  private fitBadge(badge: { x: number; y: number }): void {
+    const { materials } = this;
+    const x = badge.x + (3 - BADGE.w) / 2;
+    const z = badge.y + BADGE.h / 2;
+    this.fit(badgeGeometry(BADGE.w, BADGE.h), materials.badge, x, 0.006, z);
+    this.fit(badgeGeometry(1.6, 0.075), materials.badgeStrip, x + 1.14, 0.012, z - 0.107);
+  }
 
-    // The light bar in each side, and its light on the desk.
+  /** The light bar in each side, and its light on the desk. */
+  private fitBars(): void {
+    const { model, shape, bar, materials } = this;
     for (const side of [-1, 1]) {
-      this.fit(lightBarGeometry(shape, side), materials.edgeStrip, 0, 0, 0);
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(REACH, BAR.front - BAR.back + 3), materials.spill);
+      this.fit(lightBarGeometry(shape, bar, side), materials.edgeStrip, 0, 0, 0);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(REACH, bar.front - bar.back + 3), materials.spill);
       pool.rotation.x = -Math.PI / 2;
       if (side < 0) pool.scale.x = -1;
-      pool.position.set((side < 0 ? shape.x0 : shape.x1) - model.width / 2 + side * (REACH / 2 - 0.35), 0.01, (BAR.front + BAR.back) / 2 - model.height / 2);
+      pool.position.set((side < 0 ? shape.x0 : shape.x1) - model.width / 2 + side * (REACH / 2 - 0.35), 0.01, (bar.front + bar.back) / 2 - model.height / 2);
       pool.renderOrder = 1;
       this.pools.add(pool);
     }

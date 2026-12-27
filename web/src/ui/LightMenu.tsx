@@ -5,7 +5,7 @@ import { gaugeOf } from '@/lib/effects';
 import type { StripId } from '@/lib/hid/protocol';
 import { MODELS, stripsOf, type Model } from '@/lib/models';
 import { NO_KEYS, useStore, type Zone } from '@/state/store';
-import { EffectLight, StripLight } from './Preview';
+import { EffectLight, ShowLight, StripLight } from './Preview';
 import { lightingOf } from './selectors';
 
 type Light = 'keys' | StripId;
@@ -49,17 +49,18 @@ const lightsOf = (model: Model): { id: Light; name: string; icon: ReactNode }[] 
 
 /** The lights, each with its switch, and beside them the lighting as a whole. */
 export function LightMenu() {
-  const { zone, draft, gauge, device, set, toggleLight } = useStore();
-  const open = (zone: Zone) => set({ zone, coloring: false, hinted: NO_KEYS, trying: null });
-  const current = zone === 'paint' ? 'keys' : zone;
+  const { zone, draft, live, gauge, device, set, toggleLight } = useStore();
+  const open = (zone: Zone) => set({ zone, coloring: false, hinted: NO_KEYS, trying: null, tryingLive: null });
+  const shelf = zone === 'paint' || zone === 'live';
+  const current = shelf ? 'keys' : zone;
   return (
     <>
       <div className="lights" role="group" aria-label="Lights">
         {lightsOf(MODELS[draft.model]).map(({ id, name, icon }) => {
-          const lit = id === 'keys' ? draft.config.effect !== 0 : draft.config.strip(id).mode !== 0 || (id === 'badge' && gauge === 'on');
+          const lit = id === 'keys' ? live !== null || draft.config.effect !== 0 : draft.config.strip(id).mode !== 0 || (id === 'badge' && gauge === 'on');
           return (
             <div key={id} data-open={id === current || undefined}>
-              <button type="button" aria-pressed={id === current} onClick={() => open(id === 'keys' && zone === 'paint' ? 'paint' : id)}>
+              <button type="button" aria-pressed={id === current} onClick={() => open(id === 'keys' && shelf ? zone : id)}>
                 <svg viewBox="0 0 26 21" width="26" height="21" aria-hidden>
                   {icon}
                 </svg>
@@ -67,7 +68,7 @@ export function LightMenu() {
               </button>
               <button type="button" role="switch" className="switch" aria-checked={lit} aria-label={name} title={lit ? 'Turn off' : 'Turn on'} onClick={() => toggleLight(id)}>
                 {/* What it switches, shining from behind it. */}
-                {lit && (id === 'keys' ? <EffectLight glow model={draft.model} lighting={lightingOf(draft)} seed={7} /> : <StripLight glow strip={id === 'badge' && gauge === 'on' ? gaugeOf(device.battery) : draft.config.strip(id)} />)}
+                {lit && (id === 'keys' && live ? <ShowLight glow model={draft.model} id={live.id} seed={7} /> : id === 'keys' ? <EffectLight glow model={draft.model} lighting={lightingOf(draft)} seed={7} /> : <StripLight glow strip={id === 'badge' && gauge === 'on' ? gaugeOf(device.battery) : draft.config.strip(id)} />)}
               </button>
             </div>
           );

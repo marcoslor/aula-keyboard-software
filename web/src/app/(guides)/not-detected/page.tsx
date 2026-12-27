@@ -45,7 +45,7 @@ export default function Page() {
       <h2>6. Check which keyboard you have</h2>
       <p>
         AULA sells different keyboards under nearly the same name, and software for one may not find another. The web app knows the {KEYBOARDS}, but not
-        the F75 Max, F87 Pro V2 or F99 Pro. AULA HUB is the other way round: it looks for newer models, and doesn’t list the original F87 Pro. If yours still isn’t listed, <a href={`${SITE.repo}/issues`}>open an issue</a> with the exact model on its underside.
+        the F75 Max, F87 Pro V2 or F108 Pro. AULA HUB is the other way round: it looks for newer models, and doesn’t list the original F87 Pro. If yours still isn’t listed, <a href={`${SITE.repo}/issues`}>open an issue</a> with the exact model on its underside.
       </p>
     </>
   );

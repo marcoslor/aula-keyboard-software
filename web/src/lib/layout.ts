@@ -111,7 +111,8 @@ const FN_KEY = 0x0d000000;
 const rightAlt = (w: number) => named(53, 'Alt', 'AltRight', mod(0x40), 'Right Alt', w);
 const fnKey = (index: number, w: number) => named(index, 'Fn', 'Fn', FN_KEY, 'Fn', w);
 const rightCtrl = (index: number, w: number) => named(index, 'Ctrl', 'ControlRight', mod(0x10), 'Right Ctrl', w);
-const ESC: Cell = [0, 'Esc', 'Escape', 0x29, 1, { tone: 'accent', name: 'Escape' }];
+const esc = (index: number): Cell => [index, 'Esc', 'Escape', 0x29, 1, { tone: 'accent', name: 'Escape' }];
+const ESC = esc(0);
 /** Twelve F keys in fours, `between` apart. The middle four match the modifiers. */
 const fRow = (first: number, between: number): Cells =>
   Array.from({ length: 12 }, (_, i) => i).flatMap((i) => [...(i % 4 === 0 && i ? [gap(between)] : []), fn(i + 1, first + i * 6, i >> 2 === 1 ? 'mod' : 'alpha')]);
@@ -120,10 +121,11 @@ const home = (index: number) => named(index, 'Home', 'Home', 0x4a);
 const end = (index: number) => named(index, 'End', 'End', 0x4d);
 const pageUp = (index: number) => named(index, 'PgUp', 'PageUp', 0x4b, 'Page Up');
 const pageDown = (index: number) => named(index, 'PgDn', 'PageDown', 0x4e, 'Page Down');
+const insert = (index: number) => named(index, 'Insert', 'Insert', 0x49);
 const del = (index: number) => named(index, 'Delete', 'Delete', 0x4c);
 
 const MODIFIERS = ['Tab', 'CapsLock', 'ShiftLeft', 'ControlLeft', 'MetaLeft', 'AltLeft', 'AltRight', 'Fn', 'ContextMenu', 'ControlRight', 'ShiftRight', 'Enter', 'Backspace'];
-const NAVIGATION = ['PrintScreen', 'ScrollLock', 'Pause', 'Insert', 'Home', 'PageUp', 'Delete', 'End', 'PageDown'];
+const NAVIGATION = ['PrintScreen', 'ScrollLock', 'Pause', 'LaunchApp2', 'Insert', 'Home', 'PageUp', 'Delete', 'End', 'PageDown'];
 
 function layoutOf(blocks: readonly Block[], width: number, height: number): Layout {
   const keys = blocks.flatMap(({ row, x: from, y, keys: cells }) => {
@@ -163,7 +165,7 @@ export const F87_LAYOUT = layoutOf(
       keys: [named(84, 'Print', 'PrintScreen', 0x46, 'Print Screen'), named(90, 'Scroll', 'ScrollLock', 0x47, 'Scroll Lock'), named(96, 'Pause', 'Pause', 0x48)],
     },
     { row: 1, x: 0, y: 1, keys: NUMBERS },
-    { row: 1, x: 15.25, y: 1, keys: [named(85, 'Insert', 'Insert', 0x49), home(91), pageUp(97)] },
+    { row: 1, x: 15.25, y: 1, keys: [insert(85), home(91), pageUp(97)] },
     { row: 2, x: 0, y: 2, keys: TOP },
     { row: 2, x: 15.25, y: 2, keys: [del(86), end(92), pageDown(98)] },
     { row: 3, x: 0, y: 3, keys: HOME },
@@ -251,3 +253,129 @@ export const F99_LAYOUT = layoutOf(
   F99_PAD + 4,
   F99_ROWS + 5 + F99_DROP,
 );
+
+/** Four across and five down, wired from `first` in columns of six. */
+const numpad = (x: number, y: number, first: number, [plus, enter, zero, dot]: readonly [number, number, number, number]): Block[] => [
+  {
+    row: 1,
+    x,
+    y,
+    keys: [
+      named(first, 'Lock', 'NumLock', 0x53, 'Num Lock'),
+      pad(first + 6, '÷', 'Divide', 0x54, '÷', { tone: 'mod' }),
+      pad(first + 12, '×', 'Multiply', 0x55, '×', { tone: 'mod' }),
+      pad(first + 18, '–', 'Subtract', 0x56, '−', { tone: 'mod' }),
+    ],
+  },
+  {
+    row: 2,
+    x,
+    y: y + 1,
+    keys: [
+      pad(first + 1, '7', '7', 0x5f, '7', { minor: 'Home' }),
+      pad(first + 7, '8', '8', 0x60, '8', { minor: '↑' }),
+      pad(first + 13, '9', '9', 0x61, '9', { minor: 'PgUp' }),
+      pad(plus, '+', 'Add', 0x57, '+', { tone: 'mod', h: 2 }),
+    ],
+  },
+  {
+    row: 3,
+    x,
+    y: y + 2,
+    keys: [pad(first + 2, '4', '4', 0x5c, '4', { minor: '←' }), pad(first + 8, '5', '5', 0x5d, '5'), pad(first + 14, '6', '6', 0x5e, '6', { minor: '→' })],
+  },
+  {
+    row: 4,
+    x,
+    y: y + 3,
+    keys: [
+      pad(first + 3, '1', '1', 0x59, '1', { minor: 'End' }),
+      pad(first + 9, '2', '2', 0x5a, '2', { minor: '↓' }),
+      pad(first + 15, '3', '3', 0x5b, '3', { minor: 'PgDn' }),
+      pad(enter, 'Enter', 'Enter', 0x58, 'Enter', { tone: 'accent', icon: 'enter', h: 2 }),
+    ],
+  },
+  { row: 5, x, y: y + 4, keys: [[zero, '0', 'Numpad0', 0x62, 2, { name: 'Numpad 0', minor: 'Ins' }], pad(dot, '.', 'Decimal', 0x63, '.', { minor: 'Del' })] },
+];
+
+/** What its calculator key sends: a media key. */
+const calculator = (index: number, tone: Tone = 'mod'): Cell => [index, 'Calc', 'LaunchApp2', 0x02000192, 1, { tone, name: 'Calculator' }];
+
+const F99_PRO_ROWS = 1.24;
+const F99_PRO_PAD = 16.37;
+/** F99 Pro: 99 keys, a number pad and a knob. */
+export const F99_PRO_LAYOUT = layoutOf(
+  [
+    { row: 0, x: 0, y: 0, keys: [ESC, gap(1), ...fRow(12, 0.5)] },
+    { row: 0, x: 15.18, y: 0, keys: [del(84)] },
+    { row: 0, x: F99_PRO_PAD, y: 0, keys: [named(90, 'Scroll', 'ScrollLock', 0x47, 'Scroll Lock'), calculator(96)] },
+    { row: 1, x: 0, y: F99_PRO_ROWS, keys: NUMBERS },
+    { row: 1, x: 15.18, y: F99_PRO_ROWS, keys: [home(85)] },
+    { row: 2, x: 0, y: F99_PRO_ROWS + 1, keys: TOP },
+    { row: 2, x: 15.18, y: F99_PRO_ROWS + 1, keys: [pageUp(86)] },
+    { row: 3, x: 0, y: F99_PRO_ROWS + 2, keys: HOME },
+    { row: 3, x: 15.18, y: F99_PRO_ROWS + 2, keys: [pageDown(87)] },
+    { row: 4, x: 0, y: F99_PRO_ROWS + 3, keys: [...bottom(82, 1.75), arrow(88, 'up', 0x52)] },
+    { row: 5, x: 0, y: F99_PRO_ROWS + 4, keys: [...CORNER, rightAlt(1.25), fnKey(59, 1.25), gap(0.5), arrow(83, 'left', 0x50), arrow(89, 'down', 0x51), arrow(95, 'right', 0x4f)] },
+    ...numpad(F99_PRO_PAD, F99_PRO_ROWS, 91, [110, 112, 101, 107]),
+  ],
+  F99_PRO_PAD + 4,
+  F99_PRO_ROWS + 5,
+);
+
+const F108_ROWS = 1.2;
+const F108_NAV = 15.15;
+const F108_PAD = 18.32;
+/** F108: all 108 keys, with the F87's badge, and volume keys over the number pad. */
+export const F108_LAYOUT = layoutOf(
+  [
+    { row: 0, x: 0, y: 0, keys: [ESC, gap(0.95), ...fRow(12, 0.52)] },
+    {
+      row: 0,
+      x: F108_NAV,
+      y: 0,
+      keys: [named(84, 'Print', 'PrintScreen', 0x46, 'Print Screen'), named(90, 'Scroll', 'ScrollLock', 0x47, 'Scroll Lock'), named(96, 'Pause', 'Pause', 0x48)],
+    },
+    {
+      row: 0,
+      x: F108_PAD,
+      y: 0,
+      keys: [
+        calculator(102, 'alpha'),
+        [108, 'Mute', 'AudioVolumeMute', 0x020000e2, 1],
+        [114, 'Vol−', 'AudioVolumeDown', 0x020000ea, 1, { name: 'Volume down' }],
+        [120, 'Vol+', 'AudioVolumeUp', 0x020000e9, 1, { name: 'Volume up' }],
+      ],
+    },
+    { row: 1, x: 0, y: F108_ROWS, keys: NUMBERS },
+    { row: 1, x: F108_NAV, y: F108_ROWS, keys: [insert(85), home(91), pageUp(97)] },
+    { row: 2, x: 0, y: F108_ROWS + 1, keys: TOP },
+    { row: 2, x: F108_NAV, y: F108_ROWS + 1, keys: [del(86), end(92), pageDown(98)] },
+    { row: 3, x: 0, y: F108_ROWS + 2, keys: HOME.map((k): Cell => (k[2] === 'Enter' ? [75, ...k.slice(1)] as unknown as Cell : k)) },
+    { row: 4, x: 0, y: F108_ROWS + 3, keys: bottom(76, 2.75) },
+    { row: 4, x: F108_NAV + 1, y: F108_ROWS + 3, keys: [arrow(94, 'up', 0x52)] },
+    { row: 5, x: 0, y: F108_ROWS + 4, keys: [...CORNER, rightAlt(1.25), fnKey(59, 1.25), named(65, 'Super', 'ContextMenu', 0x65, 'Super (menu)', 1.25), rightCtrl(77, 1.25)] },
+    { row: 5, x: F108_NAV, y: F108_ROWS + 4, keys: [arrow(89, 'left', 0x50), arrow(95, 'down', 0x51), arrow(101, 'right', 0x4f)] },
+    ...numpad(F108_PAD, F108_ROWS, 103, [123, 124, 107, 119]),
+  ],
+  F108_PAD + 4,
+  F108_ROWS + 5,
+);
+
+/** The F65 and F65 Pro have no F row: Esc stands where the others have `~`. They differ at the right end. */
+const f65 = (column: readonly [Cell[], Cell[], Cell[], Cell[]], corner: Cells) =>
+  layoutOf(
+    [
+      { row: 1, x: 0, y: 0, keys: [esc(1), ...NUMBERS.slice(1), ...column[0]] },
+      { row: 2, x: 0, y: 1, keys: [...TOP, ...column[1]] },
+      { row: 3, x: 0, y: 2, keys: [...HOME, ...column[2]] },
+      { row: 4, x: 0, y: 3, keys: [...bottom(82, 1.75), arrow(88, 'up', 0x52), ...column[3]] },
+      { row: 5, x: 0, y: 4, keys: [...CORNER, ...corner, gap(0.5), arrow(83, 'left', 0x50), arrow(89, 'down', 0x51), arrow(95, 'right', 0x4f)] },
+    ],
+    16,
+    5,
+  );
+/** F65: 67 keys. The cap beside Fn says Ctrl, and from the factory it's the menu key. */
+export const F65_LAYOUT = f65([[del(91)], [pageUp(92)], [pageDown(93)], [end(94)]], [fnKey(59, 1.25), named(65, 'Ctrl', 'ContextMenu', 0x65, 'Right Ctrl (menu)', 1.25)]);
+/** F65 Pro: 66 keys, and a knob in the corner. */
+export const F65_PRO_LAYOUT = f65([[], [del(92)], [pageUp(93)], [pageDown(94)]], [rightAlt(1.25).with(0, 59) as Cell, fnKey(65, 1.25)]);

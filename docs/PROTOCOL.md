@@ -66,9 +66,11 @@ All of these take the commands on this page. They differ in which key has which 
 | F75 | `00 CD`, cable only `00 E1` | `KB.ini` |
 | F99 | `00 A4`, cable only `00 9A` | `KB.ini` |
 | F99 Pro | `01 58` | `KB.ini` |
+| F108 | `01 BA` | `KB.ini` |
 | F65 | `01 AA` | `KB.ini` |
+| F65 Pro | `03 15` | `KB.ini` |
 
-The F75's one light strip is in the config's `edge` place, and the F99's in the badge's.
+The one light strip of the F75, F65 and F65 Pro is in the config's `edge` place, and that of the F99 and F99 Pro in the badge's.
 
 ### Reading the large blocks
 
@@ -262,7 +264,17 @@ LED indices from KB.ini `K#` entries:
 
 ## Realtime stream
 
-Command `88`: the host sends whole frames with no preamble and nothing is stored. Data is a run of `R, G, B, count, index…` groups; keys not listed are off. See [STREAMING.md](../python-cli/STREAMING.md).
+Command `88`: the host sends whole frames with no preamble, nothing is echoed and nothing is stored. Read from the F87's firmware and checked by running it in an emulator:
+
+- Argument 1 is a frame. Its data is a run of `R, G, B, count, index…` groups, at most 14 packets. Keys not listed are off, so there is no way to send only what changed.
+- Argument 2, with three bytes, lights every key in one colour.
+- The packets have to arrive in order. With one missing, the frame is dropped and the last one stays.
+- The keyboard's own effect stops while frames come in. About 2 seconds (200 × 10 ms) after the last one, it goes on by itself. The light strips never stop.
+- Frames don't count as use, so the keyboard still goes to sleep.
+
+The OEM driver sends a packet every 12 ms, and so does the web app. It brings similar colours together until a frame fits in about nine packets, which gives some eight frames a second. Over the cable, a frame is one report. That one hasn't been tried on a real keyboard, or read from its firmware.
+
+There is more on this in [STREAMING.md](../python-cli/STREAMING.md), written before the firmware was read.
 
 ### Audiobar Layout
 
