@@ -85,6 +85,9 @@ const events: Omit<SceneEvents, 'onHover' | 'onPartHover'> = {
   },
 };
 
+/** How long the page has to be out of sight for the board to give back its memory. */
+const AWAY_MS = 10_000;
+
 export function Board({ dim, insets }: { dim: boolean; insets: SceneState['insets'] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<BoardScene | null>(null);
@@ -150,6 +153,14 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       s.lock('numLock', e.getModifierState('NumLock'));
     };
     const release = () => s.releaseAll();
+    let leaving = 0;
+    const seen = () => {
+      clearTimeout(leaving);
+      // Not for a quick look at another tab.
+      if (document.hidden) leaving = window.setTimeout(() => s.rest(), AWAY_MS);
+      else s.back();
+    };
+    document.addEventListener('visibilitychange', seen);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', release);
@@ -159,6 +170,8 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', release);
       window.removeEventListener('pointerover', locks);
+      document.removeEventListener('visibilitychange', seen);
+      clearTimeout(leaving);
       scene.current = null;
       s.dispose();
     };

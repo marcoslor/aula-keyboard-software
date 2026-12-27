@@ -6,7 +6,9 @@ import { squeeze, type Playing, type ShowSim } from '@/lib/shows';
 
 /**
  * Keeps time in a tab nobody is looking at. The page's own timers slow down to
- * one tick a second there, and those of a worker don't.
+ * one tick a second there. Those of a worker don't, but on a Mac each still takes
+ * about 100 ms, however short, so a picture should take few of them. Only a page
+ * with something in view gets short ones, which is what the small window is for.
  */
 const clock = (() => {
   let worker: Worker | null = null;
@@ -30,7 +32,7 @@ const clock = (() => {
 /** Milliseconds between pictures, at best. */
 const FRAME = 33;
 /** Left free after each picture, for everything else the keyboard has to say over the air. */
-const REST = 16;
+const REST = 28;
 /** The keyboard goes back to its own lighting after two seconds, so a picture that stays is sent again before that. */
 const REMIND = 1000;
 
@@ -56,6 +58,7 @@ export function play(sim: ShowSim, layout: Layout, port: () => Keyboard | null):
     let sentAt = 0;
     while (playing) {
       const now = performance.now();
+      let rest = 1;
       sim.step((now - then) / 1000);
       then = now;
       const keyboard = port();
@@ -68,11 +71,11 @@ export function play(sim: ShowSim, layout: Layout, port: () => Keyboard | null):
           [sent, sentAt] = [next, now];
           // It may just have been unplugged. If not, the next picture gets there.
           await keyboard.show(picture, clock).catch(() => {});
-          await clock(REST);
+          rest = REST;
         }
       }
       const unseen = !keyboard && document.hidden;
-      await clock(unseen ? 500 : Math.max(1, FRAME - (performance.now() - now)));
+      await clock(unseen ? 500 : Math.max(rest, FRAME - (performance.now() - now)));
     }
     // Dark until its own lighting comes back, rather than stuck.
     if (dark) await port()?.show(new Map(), clock).catch(() => {});

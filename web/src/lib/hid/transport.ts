@@ -135,9 +135,9 @@ export class WirelessTransport implements Transport {
 
   /** Too many packets for the log, which is about settings. */
   async show(picture: Picture, wait: Wait): Promise<void> {
-    for (const frame of picturePackets(picture)) {
+    for (const [i, frame] of picturePackets(picture).entries()) {
+      if (i && this.pace) await wait(PICTURE_GAP * this.pace);
       await this.port.sendReport(WIRELESS_REPORT_ID, frame.slice(1) as Uint8Array<ArrayBuffer>);
-      if (this.pace) await wait(PICTURE_GAP * this.pace);
     }
   }
 

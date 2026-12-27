@@ -21,6 +21,7 @@ import { KeysPanel } from './KeysPanel';
 import { LightPanel } from './LightPanel';
 import { MATCH_STEPS, MatchPanel } from './MatchPanel';
 import { MacrosPanel } from './MacrosPanel';
+import { Mini } from './Mini';
 import { PaintTools } from './PaintTools';
 import { SaveBar } from './SaveBar';
 import { ProfileMenu } from './ProfileMenu';
@@ -94,6 +95,7 @@ export function App() {
         </div>
         <SaveBar />
         <Coffee />
+        <Mini />
       </main>
       <div className="lock" inert={saving}>
         <Panel key={matching ? 'match' : mode} />

@@ -22,13 +22,6 @@ export interface CapLabel {
 const LEFT = 0.19;
 const TOP = 0.16;
 
-export function legendCanvas(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = SHEET.w;
-  canvas.height = SHEET.h;
-  return canvas;
-}
-
 /** Paints the cap tops. Front-printed colourways keep theirs blank. */
 export function paintLegends(
   canvas: HTMLCanvasElement,
