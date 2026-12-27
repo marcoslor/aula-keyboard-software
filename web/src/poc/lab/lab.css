@@ -122,10 +122,32 @@
 .parts { display: grid; padding: 0 0 10px; }
 .parts button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; min-height: 34px; padding: 0 14px; font-size: 15px; }
 .parts button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-/* Close up, it runs past its place, but never under the names. */
-@media (min-width: 1241px) and (min-aspect-ratio: 1/1) {
-  .lab .board[data-close] { mask-image: linear-gradient(transparent 56px, #000 130px calc(100% - 230px), transparent calc(100% - 160px)), linear-gradient(90deg, transparent 200px, #000 400px); mask-composite: intersect; }
+/* Close up, the board runs off the window, and the names get a veil over it. */
+.lab .board { mask-image: none; }
+.veil { position: absolute; inset: 0 auto 0 0; width: 460px; pointer-events: none; opacity: 0; transition: opacity 0.55s cubic-bezier(0.3, 0, 0.2, 1);
+  background: color-mix(in oklab, var(--field) var(--cover), transparent); backdrop-filter: blur(var(--blur));
+  mask-image: linear-gradient(90deg, #000 200px, rgb(0 0 0 / 0.74) 270px, rgb(0 0 0 / 0.26) 370px, transparent); }
+.veil[data-look='solid'] { --cover: 100%; --blur: 0px; }
+.veil[data-look='clear'] { --cover: 55%; --blur: 0px; }
+.veil[data-look='blur'] { --cover: 45%; --blur: 14px; }
+.veil[data-look='glass'] { --cover: 18%; --blur: 32px; }
+@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .board[data-close] ~ .veil { opacity: 1; } }
+/* Over lit keys, a dimmed name would be gone. */
+.frame :is(.sections, .lamps) button { transition: color 0.4s; }
+.board[data-close] ~ .veil:not([data-look='solid']) ~ .frame { --soft: color-mix(in oklab, var(--ink) 82%, transparent); }
+.board[data-close] ~ .veil:not([data-look='solid']) ~ .frame :is(.sections, .lamps) { text-shadow: 0 0 10px var(--field), 0 0 3px color-mix(in oklab, var(--field) 60%, transparent); }
+.board[data-close] ~ .veil ~ .frame :is(.sections, .lamps) [aria-pressed='true'] { text-shadow: none; }
+/* With the names over and under the keyboard, there's a veil for each. */
+@media (max-width: 1240px), (max-aspect-ratio: 1/1) {
+  .veil { inset: 0 0 auto; width: auto; height: 190px; mask-image: linear-gradient(#000 90px, transparent); }
+  .board[data-close] ~ .veil { opacity: 1; }
+  .lamps { border-radius: 12px; transition: background-color 0.55s; }
+  .board[data-close] ~ .frame .lamps { background: color-mix(in oklab, var(--field) 55%, transparent); backdrop-filter: blur(14px); }
 }
+.veils { position: absolute; left: 28px; bottom: 20px; display: none; gap: 2px; padding: 4px; border-radius: 12px; background: var(--ink); color: var(--field); }
+.veils button { height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 700; }
+.veils button[aria-pressed='true'] { background: var(--field); color: var(--ink); }
+@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .board[data-close] ~ .veils { display: flex; } }
 
 /* ── What people made, and making more ── */
 .frame .add { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }

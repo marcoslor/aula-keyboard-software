@@ -20,12 +20,20 @@ import { Room, type Box } from './Room';
 const blend = (a: string, b: string, t: number) => rgbToHex(mix(hexToRgb(a)!, hexToRgb(b)!, t));
 const MASKS = { '--fade-down': fadeDown, '--fade-up': fadeUp, '--fade-across': fadeAcross };
 
+const VEILS = [
+  { id: 'solid', name: 'Before' },
+  { id: 'clear', name: 'Alpha' },
+  { id: 'blur', name: 'Alpha + blur' },
+  { id: 'glass', name: 'Mostly blur' },
+] as const;
+
 export function Lab() {
   const { mode, colorway, room, matching, saving } = useStore();
   const stage = useRef<HTMLElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box>({ left: 230, right: 420, bottom: 60, top: 70 });
   const [tall, setTall] = useState(false);
+  const [veil, setVeil] = useState<(typeof VEILS)[number]['id']>('blur');
   useSession();
 
   // The stylesheet says where the keyboard goes, and the board follows.
@@ -62,6 +70,7 @@ export function Lab() {
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
         <Board dim={dim} insets={box} />
+        <div className="veil" data-look={veil} />
         <h1 className="sr-only">AULA keyboard software</h1>
         <div className="frame" inert={saving}>
           <div className="slot" ref={slot} />
@@ -75,6 +84,14 @@ export function Lab() {
         <div className="saves" style={{ left: box.left, right: box.right }}>
           <RemovedNote />
           <SaveBar />
+        </div>
+        {/* Only to compare them. */}
+        <div className="veils" role="group" aria-label="Behind the names">
+          {VEILS.map((v) => (
+            <button key={v.id} type="button" aria-pressed={v.id === veil} onClick={() => setVeil(v.id)}>
+              {v.name}
+            </button>
+          ))}
         </div>
         <Coffee />
         <Mini />
