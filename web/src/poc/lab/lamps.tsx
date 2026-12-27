@@ -88,7 +88,7 @@ export function useLamps(): Lamp[] {
     name: 'Keys',
     now: live ? showName(live.id) : effect ? lookName(s) : 'Off',
     lit: keysLit,
-    art: live ? <ShowLight model={draft.model} id={live.id} seed={7} /> : <EffectLight model={draft.model} lighting={lightingOf(draft)} seed={7} />,
+    art: live ? <ShowLight dots model={draft.model} id={live.id} seed={7} /> : <EffectLight dots model={draft.model} lighting={lightingOf(draft)} seed={7} />,
     off: () => keysLit && toggleLight('keys'),
     groups: [
       {
@@ -102,7 +102,7 @@ export function useLamps(): Lamp[] {
             if (e.id !== useStore.getState().draft.config.effect) edit((d) => editConfig(d, (c) => (c.effect = e.id)));
           },
           sample: () => editConfig(draft, (c) => (c.effect = e.id)),
-          art: <EffectLight model={draft.model} lighting={lightingOf(draft, e.id)} seed={i + 1} />,
+          art: <EffectLight dots model={draft.model} lighting={lightingOf(draft, e.id)} seed={i + 1} />,
         })),
       },
       {
@@ -113,7 +113,7 @@ export function useLamps(): Lamp[] {
           on: live?.id === id,
           pick: () => s.startShow(id),
           sample: () => ({ id, show: new ShowSim(model, id, () => useStore.getState().showSettings, 5) }),
-          art: <ShowLight model={draft.model} id={id} seed={i + 1} />,
+          art: <ShowLight dots model={draft.model} id={id} seed={i + 1} />,
         })),
       },
       {
@@ -129,7 +129,7 @@ export function useLamps(): Lamp[] {
               s.usePaint(p.id, colors);
             },
             sample: () => ({ ...editConfig(draft, (c) => (c.effect = EFFECT_PER_KEY)), keyColors: colors }),
-            art: <PaintLight model={draft.model} colors={colors} />,
+            art: <PaintLight dots model={draft.model} colors={colors} />,
           };
         }),
       },
@@ -178,14 +178,14 @@ export function useLamps(): Lamp[] {
       name: model.strips[id]!,
       now: lit ? mode.name : 'Off',
       lit,
-      art: <StripLight strip={strip} />,
+      art: <StripLight dots strip={strip} />,
       off: () => lit && toggleLight(id),
       groups: [
         {
           name: 'Effects',
           choices: STRIP_MODES.filter((m) => m.id !== STRIP.off).map((m) => {
             const as = shining({ ...strip, mode: m.id });
-            return { id: `${id}${m.id}`, name: m.name, on: lit && m.id === strip.mode, pick: () => change(as), sample: () => editConfig(draft, (c) => c.setStrip(id, as)), art: <StripLight strip={as} /> };
+            return { id: `${id}${m.id}`, name: m.name, on: lit && m.id === strip.mode, pick: () => change(as), sample: () => editConfig(draft, (c) => c.setStrip(id, as)), art: <StripLight dots strip={as} /> };
           }),
         },
       ],
@@ -219,7 +219,7 @@ export function useLamps(): Lamp[] {
           edit((d) => withLook(d, x.draft));
         },
         sample: () => withLook(draft, x.draft),
-        art: <EffectLight model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
+        art: <EffectLight dots model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
       })),
     })),
     bright: null,

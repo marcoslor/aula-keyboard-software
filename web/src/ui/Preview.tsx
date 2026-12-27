@@ -145,7 +145,7 @@ function keyPlayer(model: ModelId, seed: number) {
 }
 
 /** Pictures of a few pixels are kept in ordinary memory: the graphics card takes longer to be asked than they take to fill. */
-const context = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: canvas.width <= COLS })!;
+const context = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: canvas.width <= COLS * DOT })!;
 
 /** What each cell of a small picture of the board shows: the key there, or the nearest. */
 const COLS = 19;
@@ -184,8 +184,39 @@ function glowCell(image: ImageData, i: number, tone: Tone, rgb: ArrayLike<number
   image.data[i * 4 + 3] = most * 255;
 }
 
+/** Pixels to a light, when each is drawn as a dot. */
+const DOT = 12;
+const stencils = new Map<string, HTMLCanvasElement>();
+function stencil(cols: number, rows: number): HTMLCanvasElement {
+  const key = `${cols} ${rows}`;
+  const kept = stencils.get(key);
+  if (kept) return kept;
+  const made = Object.assign(document.createElement('canvas'), { width: cols * DOT, height: rows * DOT });
+  const ctx = made.getContext('2d')!;
+  for (let i = 0; i < cols * rows; i++) {
+    ctx.beginPath();
+    ctx.arc(((i % cols) + 0.5) * DOT, (Math.floor(i / cols) + 0.5) * DOT, DOT * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  stencils.set(key, made);
+  return made;
+}
+let small: HTMLCanvasElement | null = null;
+/** Shows a small picture as it is, or as a dot for each of its pixels on a canvas that has room for them. */
+function put(ctx: CanvasRenderingContext2D, image: ImageData) {
+  const { width, height } = ctx.canvas;
+  if (width === image.width) return ctx.putImageData(image, 0, 0);
+  small ??= Object.assign(document.createElement('canvas'), { width: COLS, height: ROWS });
+  small.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(small, 0, 0, image.width, image.height, 0, 0, width, height);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(stencil(image.width, image.height), 0, 0);
+}
+
 /** An effect as a small blurred picture, to shine through letters or, with `glow`, around something. */
-export function EffectLight({ model, lighting, seed, glow }: { model: ModelId; lighting: Lighting; seed: number; glow?: boolean }) {
+export function EffectLight({ model, lighting, seed, glow, dots }: { model: ModelId; lighting: Lighting; seed: number; glow?: boolean; dots?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(model, { l: lighting, tone: useTone() }, () => {
     const keys = keyPlayer(model, seed);
@@ -194,17 +225,17 @@ export function EffectLight({ model, lighting, seed, glow }: { model: ModelId; l
       step: ({ l, tone }, dt) => keys.step(l, tone, dt),
       draw(ctx, { tone }) {
         cellsOf(MODELS[model]).forEach((key, i) => fill(image, i, tone, keys.rgb, key));
-        ctx.putImageData(image, 0, 0);
+        put(ctx, image);
       },
       moves: keys.moves,
     };
   });
-  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
 }
 
 /** The same for an animation from the computer. */
 const PLAIN = { brightness: 4, speed: 2, text: 'Hello' };
-export function ShowLight({ model, id, seed, glow }: { model: ModelId; id: ShowId; seed: number; glow?: boolean }) {
+export function ShowLight({ model, id, seed, glow, dots }: { model: ModelId; id: ShowId; seed: number; glow?: boolean; dots?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(`${model} ${id}`, { tone: useTone() }, () => {
     const sim = new ShowSim(MODELS[model], id, () => PLAIN, seed);
@@ -213,30 +244,30 @@ export function ShowLight({ model, id, seed, glow }: { model: ModelId; id: ShowI
       step: (_, dt) => (sim.step(dt), true),
       draw(ctx, { tone }) {
         cellsOf(MODELS[model]).forEach((key, i) => fill(image, i, tone, sim.out, key));
-        ctx.putImageData(image, 0, 0);
+        put(ctx, image);
       },
       moves: () => true,
     };
   });
-  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
 }
 
 /** The same for paint, as LED levels. */
-export function PaintLight({ model, colors }: { model: ModelId; colors: ReadonlyMap<number, RGB> }) {
+export function PaintLight({ model, colors, dots }: { model: ModelId; colors: ReadonlyMap<number, RGB>; dots?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tone = useTone();
   useEffect(() => {
     const ctx = context(canvas.current!);
-    const image = ctx.createImageData(COLS, ROWS);
+    const image = new ImageData(COLS, ROWS);
     const { keys } = MODELS[model];
     cellsOf(MODELS[model]).forEach((key, i) => fillCell(image, i, tone, (colors.get(keys[key].index) ?? [0, 0, 0]).map((c) => c / 255), 0));
-    ctx.putImageData(image, 0, 0);
+    put(ctx, image);
   }, [model, colors, tone]);
-  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
 }
 
 /** The same for a strip. */
-export function StripLight({ strip, glow }: { strip: StripShow; glow?: boolean }) {
+export function StripLight({ strip, glow, dots }: { strip: StripShow; glow?: boolean; dots?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(null, { s: strip, tone: useTone() }, () => {
     const sim = new StripSim();
@@ -245,12 +276,12 @@ export function StripLight({ strip, glow }: { strip: StripShow; glow?: boolean }
       step: ({ s }, dt) => (sim.step(dt, s), true),
       draw(ctx, { tone }) {
         for (let i = 0; i < STRIP_LEDS; i++) fill(image, i, tone, sim.out, i);
-        ctx.putImageData(image, 0, 0);
+        put(ctx, image);
       },
       moves: ({ s }) => stripMoves(s),
     };
   });
-  return <canvas ref={canvas} width={STRIP_LEDS} height={1} aria-hidden />;
+  return <canvas ref={canvas} width={dots ? STRIP_LEDS * DOT : STRIP_LEDS} height={dots ? DOT : 1} aria-hidden />;
 }
 
 const PIC_W = 288;

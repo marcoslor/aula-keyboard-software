@@ -1,23 +1,22 @@
 'use client';
 
-import { Fragment, useContext } from 'react';
+import { Fragment } from 'react';
 import { useStore } from '@/state/store';
-import { Surface } from './Frame';
 import { useLamps, type Lamp } from './lamps';
-import { Material } from './Material';
 import { Dots, Pick, Ribbons, Sections, Steps, openLamp } from './parts';
+import { Room } from './Room';
 
-/** One: a column for where you are, and one long list. What's chosen opens where it stands. */
-export function Rail() {
+/** Where you are, which light, and one list. What's chosen opens where it stands. */
+export function List({ colors }: { colors: readonly string[] }) {
   const lamps = useLamps();
   const { zone, mode } = useStore();
   const lamp = lamps.find((l) => l.id === zone) ?? lamps[0];
   return (
     <>
-      <div className="rail">
-        <Sections />
-        {mode === 'light' && (
-          <div className="rail-lamps" role="group" aria-label="Lights">
+      <Sections />
+      {mode === 'light' && (
+        <>
+          <div className="lamps" role="group" aria-label="Lights">
             {lamps.map((l) => (
               <button key={l.id} type="button" aria-pressed={l === lamp} onClick={() => openLamp(l.id)}>
                 {l.name}
@@ -25,17 +24,18 @@ export function Rail() {
               </button>
             ))}
           </div>
-        )}
-      </div>
-      {mode === 'light' && <List key={lamp.id} lamp={lamp} />}
+          <div className="list" key={lamp.id}>
+            <Entries lamp={lamp} colors={colors} />
+          </div>
+        </>
+      )}
     </>
   );
 }
 
-function List({ lamp }: { lamp: Lamp }) {
-  const { name, colors, moving } = useContext(Surface);
+function Entries({ lamp, colors }: { lamp: Lamp; colors: readonly string[] }) {
   return (
-    <div className="list">
+    <div className="entries">
       {lamp.off && (
         <button type="button" className="row" aria-pressed={!lamp.lit} onClick={lamp.off}>
           Off
@@ -46,23 +46,25 @@ function List({ lamp }: { lamp: Lamp }) {
           {n > 0 && <h2>{g.name}</h2>}
           {g.choices.map((c) => (
             <div key={c.id} className="entry" data-on={c.on || undefined}>
-              {c.on && name !== 'Flat' && <Material key={name} row name={name} colors={[colors[1], ...colors.slice(1)]} most={0.72} moving={moving} />}
-              <Pick choice={c} className="row">
+              {c.on && <Room colors={colors} />}
+              <Pick choice={c}>
                 {c.name}
                 <Dots>{c.art}</Dots>
               </Pick>
               {c.on && (lamp.bright || lamp.ink) && (
                 <div className="entry-body">
-                  <div className="pair">
-                    {lamp.bright && <Steps label="Brightness" dial={lamp.bright} done={lamp.done} />}
-                    {lamp.speed && <Steps label="Speed" dial={lamp.speed} done={lamp.done} />}
+                  <div>
+                    <div className="pair">
+                      {lamp.bright && <Steps label="Brightness" dial={lamp.bright} done={lamp.done} />}
+                      {lamp.speed && <Steps label="Speed" dial={lamp.speed} done={lamp.done} />}
+                    </div>
+                    {lamp.flip && (
+                      <button type="button" className="plain" onClick={lamp.flip}>
+                        Reverse direction
+                      </button>
+                    )}
                   </div>
                   {lamp.ink && <Ribbons ink={lamp.ink} done={lamp.done} />}
-                  {lamp.flip && (
-                    <button type="button" className="plain" onClick={lamp.flip}>
-                      Reverse direction
-                    </button>
-                  )}
                 </div>
               )}
             </div>
