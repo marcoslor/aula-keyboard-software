@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { COLORWAYS, colorwaysOf, type ColorwayId } from '@/lib/colorways';
 import { MODELS, MODEL_LIST } from '@/lib/models';
 import { useStore } from '@/state/store';
@@ -25,6 +25,17 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
   // Hundreds of small keys, so they are only there while the menu is.
   const [open, setOpen] = useState(false);
   const [pointed, setPointed] = useState<ColorwayId | null>(null);
+  // First which keyboard, then which colour. A connected keyboard says which one it is.
+  const [step, setStep] = useState<'model' | 'colour'>('model');
+  const inColours = linked || step === 'colour';
+  const menu = useRef<HTMLDivElement>(null);
+  const was = useRef(inColours);
+  useEffect(() => {
+    if (was.current === inColours) return;
+    was.current = inColours;
+    // What was pressed is gone, so whoever uses the keyboard carries on from what's chosen.
+    if (open) menu.current!.querySelector<HTMLElement>('[role=group] [aria-pressed=true]')?.focus({ preventScroll: true });
+  }, [inColours, open]);
   const linkedNow = [linked ? 'Connected' : 'Not connected', linked && link, linked && battery && `battery ${battery}`].filter(Boolean).join(', ');
 
   return (
@@ -57,28 +68,37 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
           )}
         </button>
       )}
-      <div id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null))}>
+      <div ref={menu} id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null), setStep('model'))}>
         <p role="status">{linkedNow}</p>
-        {/* A connected keyboard says which one it is. */}
-        {open && !linked && (
-          <div className="models" role="group" aria-label="Keyboard">
+        {open && !inColours && (
+          <div className="models" role="group" aria-label="Which keyboard">
             {MODEL_LIST.map((m) => (
-              <button key={m.id} type="button" aria-pressed={m.id === model} disabled={device.status === 'connecting'} onClick={() => pickModel(m.id)}>
+              <button key={m.id} type="button" aria-pressed={m.id === model} disabled={device.status === 'connecting'} onClick={() => (pickModel(m.id), setStep('colour'))}>
                 <BoardShape toScale model={m} colorway={m.id === model ? COLORWAYS[colorway] : shelves[m.id] ? COLORWAYS[shelves[m.id]!.colorway] : colorwaysOf(m)[0]} />
                 {m.name}
               </button>
             ))}
           </div>
         )}
-        <p aria-hidden>{COLORWAYS[pointed ?? colorway].name}</p>
-        {open && (
-          <div className="colorways" role="group" aria-label="Keyboard colour" onPointerLeave={() => setPointed(null)}>
-            {colorwaysOf(MODELS[model]).map((c) => (
-              <button key={c.id} type="button" aria-label={c.name} aria-pressed={c.id === colorway} onClick={() => setColorway(c.id)} onPointerEnter={() => setPointed(c.id)}>
-                <BoardShape model={MODELS[model]} colorway={c} />
-              </button>
-            ))}
-          </div>
+        {open && inColours && (
+          <>
+            <div className="step-head">
+              {!linked && (
+                <button type="button" aria-label="Back to all keyboards" title="All keyboards" onClick={() => setStep('model')}>
+                  <Icon name="back" />
+                </button>
+              )}
+              <h2>{MODELS[model].name}</h2>
+              <span aria-hidden>{COLORWAYS[pointed ?? colorway].name}</span>
+            </div>
+            <div className="colorways" role="group" aria-label="Keyboard colour" onPointerLeave={() => setPointed(null)}>
+              {colorwaysOf(MODELS[model]).map((c) => (
+                <button key={c.id} type="button" aria-label={c.name} aria-pressed={c.id === colorway} onClick={() => setColorway(c.id)} onPointerEnter={() => setPointed(c.id)}>
+                  <BoardShape model={MODELS[model]} colorway={c} />
+                </button>
+              ))}
+            </div>
+          </>
         )}
         {linked && (
           <button type="button" disabled={device.status === 'writing'} onClick={() => void connect()}>

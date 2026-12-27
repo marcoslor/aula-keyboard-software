@@ -92,7 +92,7 @@ const events: Omit<SceneEvents, 'onHover' | 'onPartHover'> = {
 /** How long the page has to be out of sight for the board to give back its memory. */
 const AWAY_MS = 10_000;
 
-export function Board({ dim, insets }: { dim: boolean; insets: SceneState['insets'] }) {
+export function Board({ dim, insets, free }: { dim: boolean; insets: SceneState['insets']; free?: SceneState['free'] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const calm = useCalm();
@@ -203,8 +203,9 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       // Front legends show the colour themselves. Blank or opaque tops need the cap to.
       tint: !painting ? 0 : COLORWAYS[colorway].frontPrint ? 0.25 : 0.75,
       insets: { ...insets, bottom: insets.bottom + UNDER },
+      free: free && { ...free, bottom: free.bottom + UNDER },
     });
-  }, [colorway, dim, mode, view, lighting, show, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, calm, painting, gauge, device.battery, device.progress, saving, cheers, notice, model]);
+  }, [colorway, dim, mode, view, lighting, show, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, free, calm, painting, gauge, device.battery, device.progress, saving, cheers, notice, model]);
 
   // The cap says what the key does. When that isn't its own name, this adds which key it is.
   const label = hover && labels?.get(hover.key);

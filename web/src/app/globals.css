@@ -497,6 +497,39 @@ button:disabled {
   overflow: auto;
 }
 
+/* Which keyboard these colours are for, and the way back to the others. */
+.keyboard-menu .step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 8px;
+}
+
+.keyboard-menu .step-head button {
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -10px;
+  padding: 0;
+}
+
+.step-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 850;
+  font-stretch: 112%;
+  white-space: nowrap;
+}
+
+.step-head span {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Every keyboard at the same scale, so the difference in size shows. */
 .models,
 .colorways {

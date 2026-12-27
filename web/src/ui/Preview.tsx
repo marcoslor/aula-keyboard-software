@@ -112,13 +112,20 @@ function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
     for (let i = 0; i < 45; i++) player.step(current.current, 0.033);
     let drawn = current.current;
     player.draw(ctx, drawn);
-    if (calm) return;
-    return animate(canvas.current!, (dt) => {
+    // The browser can lose what's on a canvas, and says when it can be drawn again.
+    const el = canvas.current!;
+    const again = () => player.draw(ctx, drawn);
+    el.addEventListener('contextrestored', again);
+    const stop = calm ? null : animate(el, (dt) => {
       const now = current.current;
       if (player.step(now, dt) || now !== drawn) player.draw(ctx, now);
       drawn = now;
       return player.moves(now);
     });
+    return () => {
+      stop?.();
+      el.removeEventListener('contextrestored', again);
+    };
   }, [calm, still, of]);
   return canvas;
 }
@@ -186,33 +193,30 @@ function glowCell(image: ImageData, i: number, tone: Tone, rgb: ArrayLike<number
 
 /** Pixels to a light, when each is drawn as a dot. */
 const DOT = 12;
-const stencils = new Map<string, HTMLCanvasElement>();
-function stencil(cols: number, rows: number): HTMLCanvasElement {
-  const key = `${cols} ${rows}`;
-  const kept = stencils.get(key);
-  if (kept) return kept;
-  const made = Object.assign(document.createElement('canvas'), { width: cols * DOT, height: rows * DOT });
-  const ctx = made.getContext('2d')!;
-  for (let i = 0; i < cols * rows; i++) {
-    ctx.beginPath();
-    ctx.arc(((i % cols) + 0.5) * DOT, (Math.floor(i / cols) + 0.5) * DOT, DOT * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  stencils.set(key, made);
-  return made;
-}
-let small: HTMLCanvasElement | null = null;
-/** Shows a small picture as it is, or as a dot for each of its pixels on a canvas that has room for them. */
+/** How much of each pixel around a light belongs to its dot, 0–255. */
+const ROUND = Uint8ClampedArray.from({ length: DOT * DOT }, (_, i) => {
+  const off = Math.hypot((i % DOT) + 0.5 - DOT / 2, Math.floor(i / DOT) + 0.5 - DOT / 2);
+  return (DOT * 0.35 + 0.5 - off) * 255;
+});
+const pictures = new Map<number, ImageData>();
+/**
+ * Shows a small picture as it is, or as a dot for each of its pixels on a canvas
+ * that has room for them. Nothing is kept on the graphics card, which can lose it.
+ */
 function put(ctx: CanvasRenderingContext2D, image: ImageData) {
   const { width, height } = ctx.canvas;
   if (width === image.width) return ctx.putImageData(image, 0, 0);
-  small ??= Object.assign(document.createElement('canvas'), { width: COLS, height: ROWS });
-  small.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalCompositeOperation = 'copy';
-  ctx.drawImage(small, 0, 0, image.width, image.height, 0, 0, width, height);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(stencil(image.width, image.height), 0, 0);
+  const picture = pictures.get(width) ?? new ImageData(width, height);
+  pictures.set(width, picture);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = (Math.floor(y / DOT) * image.width + Math.floor(x / DOT)) * 4;
+      const to = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) picture.data[to + c] = image.data[from + c];
+      picture.data[to + 3] = ROUND[(y % DOT) * DOT + (x % DOT)];
+    }
+  }
+  ctx.putImageData(picture, 0, 0);
 }
 
 /** An effect as a small blurred picture, to shine through letters or, with `glow`, around something. */

@@ -21,6 +21,9 @@ export interface Pose {
   z: number;
   /** Distance, as a share of the one that shows the whole board. */
   near: number;
+  /** Moves the picture right and down, as a share of its height. */
+  aside?: number;
+  drop?: number;
 }
 
 /** Slots for LEDs and keys in every texture. */

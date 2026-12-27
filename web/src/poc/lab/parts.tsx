@@ -161,7 +161,7 @@ function Blend({ of }: { of: readonly RGB[] }) {
   useEffect(() => {
     const el = canvas.current!;
     const colors = JSON.parse(key) as RGB[];
-    const size = new ResizeObserver(() => {
+    const draw = () => {
       const [w, h] = [Math.ceil(el.parentElement!.clientWidth / CELL), Math.ceil(el.parentElement!.clientHeight / CELL)];
       if (!w || !h) return;
       Object.assign(el, { width: w, height: h });
@@ -175,9 +175,14 @@ function Blend({ of }: { of: readonly RGB[] }) {
         }
       }
       ctx.putImageData(image, 0, 0);
-    });
+    };
+    const size = new ResizeObserver(draw);
     size.observe(el.parentElement!);
-    return () => size.disconnect();
+    el.addEventListener('contextrestored', draw);
+    return () => {
+      size.disconnect();
+      el.removeEventListener('contextrestored', draw);
+    };
   }, [key]);
   return <canvas ref={canvas} className="blend" aria-hidden />;
 }

@@ -18,34 +18,67 @@ import { List } from './List';
 import { Room, type Box } from './Room';
 
 const blend = (a: string, b: string, t: number) => rgbToHex(mix(hexToRgb(a)!, hexToRgb(b)!, t));
+/** How bright a colour looks, 0–1, as the accessibility guidelines count it. */
+const shine = (hex: string) => {
+  const [r, g, b] = hexToRgb(hex)!.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [x, y] = [shine(a), shine(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** Ink that steps back, but only as far as it can still be read on every colour. */
+function softer({ ink, field, well }: { ink: string; field: string; well: string }): string {
+  for (let t = 0.6; t < 1; t += 0.04) {
+    const soft = blend(field, ink, t);
+    if (contrast(soft, field) >= 4.6 && contrast(soft, well) >= 4.6) return soft;
+  }
+  return ink;
+}
+/** The room's shades from dark to light, none so close to the ink that words on it are lost. */
+function shades({ field, well, ghost, ink }: Record<'field' | 'well' | 'ghost' | 'ink', string>, cap: string): string[] {
+  const lighter = shine(ink) < shine(field);
+  // Some rooms have ghosts in ink. As light, that would be a hole.
+  const glow = lighter === shine(ghost) >= shine(field) || !lighter ? ghost : blend(well, '#ffffff', 0.55);
+  const readable = (color: string, least: number) => {
+    for (let t = 1; t > 0; t -= 0.05) {
+      const c = blend(well, color, t);
+      if (contrast(c, ink) >= least) return c;
+    }
+    return well;
+  };
+  const last = lighter && shine(cap) < shine(glow) ? blend(glow, '#ffffff', 0.6) : cap;
+  return [field, well, readable(glow, 3.6), readable(blend(glow, last, 0.4), 3.2), readable(last, 3)];
+}
 const MASKS = { '--fade-down': fadeDown, '--fade-up': fadeUp, '--fade-across': fadeAcross };
-
-const VEILS = [
-  { id: 'solid', name: 'Before' },
-  { id: 'clear', name: 'Alpha' },
-  { id: 'blur', name: 'Alpha + blur' },
-  { id: 'glass', name: 'Mostly blur' },
-] as const;
 
 export function Lab() {
   const { mode, colorway, room, matching, saving } = useStore();
   const stage = useRef<HTMLElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  const free = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box>({ left: 230, right: 420, bottom: 60, top: 70 });
+  /** All there is between the names and the list, for when it's close. */
+  const [close, setClose] = useState<Box>();
   const [tall, setTall] = useState(false);
-  const [veil, setVeil] = useState<(typeof VEILS)[number]['id']>('blur');
   useSession();
 
   // The stylesheet says where the keyboard goes, and the board follows.
   useEffect(() => {
     const measure = () => {
-      const [s, b] = [stage.current!, slot.current!].map((e) => e.getBoundingClientRect());
-      setBox({ left: b.left - s.left, right: s.right - b.right, bottom: s.bottom - b.bottom, top: b.top - s.top });
+      const s = stage.current!.getBoundingClientRect();
+      const within = (e: HTMLElement): Box => {
+        const b = e.getBoundingClientRect();
+        return { left: b.left - s.left, right: s.right - b.right, bottom: s.bottom - b.bottom, top: b.top - s.top };
+      };
+      setBox(within(slot.current!));
+      setClose(within(free.current!));
       setTall(getComputedStyle(slot.current!).getPropertyValue('--tall').trim() === '1');
     };
     const size = new ResizeObserver(measure);
     size.observe(stage.current!);
     size.observe(slot.current!);
+    size.observe(free.current!);
     return () => size.disconnect();
   }, []);
 
@@ -62,18 +95,19 @@ export function Lab() {
   const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
   useEffect(() => document.documentElement.style.setProperty('--page', look.field), [look]);
   const { mod } = COLORWAYS[colorway].caps;
-  const colors = useMemo(() => [look.field, look.well, look.ghost, blend(look.ghost, mod.cap, 0.4), mod.cap], [look, mod]);
+  const colors = useMemo(() => shades(look, mod.cap), [look, mod]);
   const raised = useMemo(() => [colors[1], ...colors.slice(1)], [colors]);
 
   return (
-    <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS } as CSSProperties}>
+    <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': COLORWAYS[colorway].dim.field } as CSSProperties}>
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
-        <Board dim={dim} insets={box} />
-        <div className="veil" data-look={veil} />
+        <Board dim={dim} insets={box} free={close} />
         <h1 className="sr-only">AULA keyboard software</h1>
         <div className="frame" inert={saving}>
+          <div className="veil" />
           <div className="slot" ref={slot} />
+          <div className="free" ref={free} />
           <List colors={raised} stage={stage} />
           <div className="top">
             <HistoryMenu />
@@ -84,14 +118,6 @@ export function Lab() {
         <div className="saves" style={{ left: box.left, right: box.right }}>
           <RemovedNote />
           <SaveBar />
-        </div>
-        {/* Only to compare them. */}
-        <div className="veils" role="group" aria-label="Behind the names">
-          {VEILS.map((v) => (
-            <button key={v.id} type="button" aria-pressed={v.id === veil} onClick={() => setVeil(v.id)}>
-              {v.name}
-            </button>
-          ))}
         </div>
         <Coffee />
         <Mini />

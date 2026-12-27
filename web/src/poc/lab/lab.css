@@ -1,4 +1,4 @@
-.app.lab { grid-template-rows: minmax(0, 1fr); --soft: color-mix(in oklab, var(--ink) 62%, var(--field)); }
+.app.lab { grid-template-rows: minmax(0, 1fr); }
 .app.lab { display: grid; height: 100dvh; overflow: hidden; }
 .lab .stage { position: relative; height: auto; overflow: hidden; }
 .room { position: absolute; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
@@ -9,7 +9,8 @@
  */
 .frame { position: absolute; inset: 0; display: grid; padding: 16px 28px 0; column-gap: 36px; pointer-events: none;
   grid: 'sections top top' auto 'lamps slot list' minmax(0, 1fr) / 184px minmax(0, 1fr) 372px; }
-.frame > :not(.slot) { pointer-events: auto; }
+.frame > :not(.slot, .free) { pointer-events: auto; }
+.free { grid-area: slot; }
 .frame :where(.sections, .lamps, .column) button { border: 0; background: none; text-align: left; }
 .slot { grid-area: slot; justify-self: center; align-self: center; width: 100%; max-width: 1080px; height: 100%; max-height: 640px; translate: 0 -3%; }
 .top { grid-area: top; display: flex; gap: 8px; justify-self: end; align-self: start; }
@@ -31,7 +32,8 @@
   mask: var(--fade-up) 0 0 / 16px 28px repeat-x, var(--fade-down) 0 100% / 16px 28px repeat-x, linear-gradient(#000 0 0) 0 28px / 100% calc(100% - 56px) no-repeat; }
 
 @media (min-width: 1241px) and (min-aspect-ratio: 1/1) {
-  .slot { grid-area: 1 / 2 / -1 / 3; }
+  .slot, .free { grid-area: 1 / 2 / -1 / 3; }
+  .free { margin: 56px -20px 76px; }
 }
 
 /* A small landscape window: the names lie down, and the keyboard gets their column. */
@@ -51,7 +53,6 @@
   .slot { --tall: 1; height: clamp(170px, 46vw, 36dvh); max-height: 480px; translate: none; }
   .sections { flex-direction: row; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 34px); height: auto; margin: 14px 0 0; }
   .sections button { font-size: clamp(20px, 3vw, 30px); }
-  .sections button:not([aria-pressed='true']) { color: color-mix(in oklab, var(--ink) 78%, var(--field)); }
   .lamps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
   .lamps button { padding: 7px 10px; font-size: clamp(13.5px, 1.9vw, 18px); }
   .column { margin-top: 10px; }
@@ -99,6 +100,7 @@
 .ribbons { display: grid; align-content: start; gap: 12px; }
 .slots { display: flex; gap: 6px; height: 40px; }
 .slots button { position: relative; flex: 1; padding: 0; border-radius: 8px; overflow: hidden; transition: flex 0.2s; }
+.slots button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 34%, transparent); }
 .slots button[aria-pressed='true'] { flex: 2.4; box-shadow: 0 0 0 2px var(--well), 0 0 0 5px var(--ink); }
 .blend { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
 .ribbon { position: relative; height: 32px; touch-action: none; cursor: ew-resize; }
@@ -122,32 +124,33 @@
 .parts { display: grid; padding: 0 0 10px; }
 .parts button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; min-height: 34px; padding: 0 14px; font-size: 15px; }
 .parts button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-/* Close up, the board runs off the window, and the names get a veil over it. */
+/* Close up, the board runs off the window, and the names get a blur behind them, as big as they are. */
 .lab .board { mask-image: none; }
-.veil { position: absolute; inset: 0 auto 0 0; width: 460px; pointer-events: none; opacity: 0; transition: opacity 0.55s cubic-bezier(0.3, 0, 0.2, 1);
-  background: color-mix(in oklab, var(--field) var(--cover), transparent); backdrop-filter: blur(var(--blur));
-  mask-image: linear-gradient(90deg, #000 200px, rgb(0 0 0 / 0.74) 270px, rgb(0 0 0 / 0.26) 370px, transparent); }
-.veil[data-look='solid'] { --cover: 100%; --blur: 0px; }
-.veil[data-look='clear'] { --cover: 55%; --blur: 0px; }
-.veil[data-look='blur'] { --cover: 45%; --blur: 14px; }
-.veil[data-look='glass'] { --cover: 18%; --blur: 32px; }
-@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .board[data-close] ~ .veil { opacity: 1; } }
+.frame { isolation: isolate; }
+.sections { anchor-name: --names; }
+.lamps > :last-child { anchor-name: --last-name; }
+.frame > .veil { position: absolute; z-index: -1; left: 0; top: calc(anchor(--names top) - 60px); bottom: calc(anchor(--last-name bottom) - 64px); width: 300px; pointer-events: none;
+  opacity: 0; transition: opacity 0.55s cubic-bezier(0.3, 0, 0.2, 1);
+  background: color-mix(in oklab, var(--field) 18%, transparent); backdrop-filter: blur(32px);
+  mask-image: linear-gradient(90deg, #000 55%, rgb(0 0 0 / 0.72) 70%, rgb(0 0 0 / 0.24) 88%, transparent), linear-gradient(transparent, #000 60px calc(100% - 64px), transparent); mask-composite: intersect; }
+.board[data-close] ~ .frame > .veil { opacity: 1; }
 /* Over lit keys, a dimmed name would be gone. */
 .frame :is(.sections, .lamps) button { transition: color 0.4s; }
-.board[data-close] ~ .veil:not([data-look='solid']) ~ .frame { --soft: color-mix(in oklab, var(--ink) 82%, transparent); }
-.board[data-close] ~ .veil:not([data-look='solid']) ~ .frame :is(.sections, .lamps) { text-shadow: 0 0 10px var(--field), 0 0 3px color-mix(in oklab, var(--field) 60%, transparent); }
-.board[data-close] ~ .veil ~ .frame :is(.sections, .lamps) [aria-pressed='true'] { text-shadow: none; }
-/* With the names over and under the keyboard, there's a veil for each. */
+.board[data-close] ~ .frame { --soft: color-mix(in oklab, var(--ink) 82%, transparent); }
+.board[data-close] ~ .frame :is(.sections, .lamps) { text-shadow: 0 0 10px var(--field), 0 0 3px color-mix(in oklab, var(--field) 60%, transparent); }
+.board[data-close] ~ .frame :is(.sections, .lamps) [aria-pressed='true'] { text-shadow: none; }
+.board[data-close] ~ .frame .sections [aria-pressed='true'] { text-shadow: inherit; }
+/* With the names over and under the keyboard, there's a blur for each. */
 @media (max-width: 1240px), (max-aspect-ratio: 1/1) {
-  .veil { inset: 0 0 auto; width: auto; height: 190px; mask-image: linear-gradient(#000 90px, transparent); }
-  .board[data-close] ~ .veil { opacity: 1; }
+  .frame > .veil { inset: 0 0 auto; width: auto; height: 150px; mask-image: linear-gradient(#000 90px, transparent); mask-composite: add; }
   .lamps { border-radius: 12px; transition: background-color 0.55s; }
-  .board[data-close] ~ .frame .lamps { background: color-mix(in oklab, var(--field) 55%, transparent); backdrop-filter: blur(14px); }
+  .board[data-close] ~ .frame .lamps { background: color-mix(in oklab, var(--field) 30%, transparent); backdrop-filter: blur(24px); }
 }
-.veils { position: absolute; left: 28px; bottom: 20px; display: none; gap: 2px; padding: 4px; border-radius: 12px; background: var(--ink); color: var(--field); }
-.veils button { height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 700; }
-.veils button[aria-pressed='true'] { background: var(--field); color: var(--ink); }
-@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .board[data-close] ~ .veils { display: flex; } }
+
+/* Lights only look like lights in the dark. In a bright room each has a dark socket, in the colour this room has at night. */
+.lab[data-dim='false'] :is(.dots, .side, .badge) canvas { --pitch: 6px; background: radial-gradient(circle closest-side, var(--night) 92%, transparent 100%) 0 0 / var(--pitch) var(--pitch); }
+.lab[data-dim='false'] .dots canvas[height='12'] { --pitch: 12px; }
+.lab[data-dim='false'] .scene-art :is(.side, .badge) canvas { --pitch: 7.2px; }
 
 /* ── What people made, and making more ── */
 .frame .add { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
