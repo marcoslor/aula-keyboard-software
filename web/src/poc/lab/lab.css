@@ -4,10 +4,10 @@
 .room { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* ── Where things go ───────────────────────────────────────────────────
- * The keyboard, the lights and the list stay together in the middle of a
- * large window. `.slot` is the keyboard's place, which the 3D one follows.
+ * The lights and the list keep to the window's edges, whatever its size. Only
+ * the keyboard has a largest size. `.slot` is its place, which the 3D one follows.
  */
-.frame { position: absolute; inset: 0; margin: auto; display: grid; width: 100%; max-width: 1760px; max-height: 1180px; padding: 16px 28px 0; column-gap: 36px; pointer-events: none;
+.frame { position: absolute; inset: 0; display: grid; padding: 16px 28px 0; column-gap: 36px; pointer-events: none;
   grid: 'sections top top' auto 'lamps slot list' minmax(0, 1fr) / 184px minmax(0, 1fr) 372px; }
 .frame > :not(.slot) { pointer-events: auto; }
 .frame :where(.sections, .lamps, .list) button { border: 0; background: none; text-align: left; }
@@ -46,9 +46,9 @@
 
 /* Taller than wide: the keyboard on top, and all there is to choose below it. */
 @media (max-aspect-ratio: 1/1), (max-width: 760px) {
-  .frame { max-width: 1080px; max-height: none; justify-content: stretch; grid: 'top' auto 'sections' auto 'slot' auto 'lamps' auto 'list' minmax(0, 1fr) / minmax(0, 1fr); }
+  .frame { grid: 'top' auto 'sections' auto 'slot' auto 'lamps' auto 'list' minmax(0, 1fr) / minmax(0, 1fr); }
   .slot { --tall: 1; height: clamp(170px, 46vw, 36dvh); max-height: 480px; translate: none; }
-  .sections { justify-content: center; gap: clamp(16px, 4vw, 34px); height: auto; margin: 14px 0 0; }
+  .sections { flex-direction: row; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 34px); height: auto; margin: 14px 0 0; }
   .sections button { font-size: clamp(20px, 3vw, 30px); }
   .sections button:not([aria-pressed='true']) { color: color-mix(in oklab, var(--ink) 78%, var(--field)); }
   .lamps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
