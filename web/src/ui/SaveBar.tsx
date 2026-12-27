@@ -5,15 +5,15 @@ import { differences, summary } from '@/state/draft';
 import { useStore } from '@/state/store';
 import { useNarrow } from './hooks';
 import { Icon } from './Icon';
+import { Spinner } from './Spinner';
 
 /**
  * What changed, and what to do about it. With nothing to save there is no bar.
  */
 export function SaveBar() {
-  const { base, draft, device, notice, matching, discard, write, giveUp, set } = useStore();
+  const { base, draft, device, notice, matching, saving, discard, write, giveUp, set } = useStore();
   // While matching, what's on the keyboard is only borrowed.
   const changed = useMemo(() => (matching ? [] : differences(base, draft)), [base, draft, matching]);
-  const saving = device.status === 'writing';
   const reading = device.status === 'connecting';
   const asleep = notice?.kind === 'asleep';
   const failed = notice?.kind === 'error';
@@ -26,10 +26,21 @@ export function SaveBar() {
     return () => clearTimeout(t);
   }, [notice, set]);
 
+  if (saving && !asleep) {
+    return (
+      <div className="save-bar" data-kind="saving">
+        <Spinner />
+        <p role="status">
+          Saving. <span>Typing pauses until it’s done.</span>
+        </p>
+      </div>
+    );
+  }
   if (!changed.length && !asleep && !failed && !saved) return null;
 
   return (
     <div className="save-bar" data-kind={notice?.kind}>
+      {saved && <Icon name="tick" />}
       {(asleep || failed || saved) && <p role={saved ? 'status' : 'alert'}>{notice.text}</p>}
       {asleep && (
         <button type="button" className="save-link" onClick={giveUp}>
@@ -48,7 +59,7 @@ export function SaveBar() {
           {!failed && (
             <>
               <p className="save-what">{summary(changed)}</p>
-              <button type="button" className="save-link" onClick={discard} disabled={saving || reading}>
+              <button type="button" className="save-link" onClick={discard} disabled={reading}>
                 Discard
               </button>
             </>
@@ -57,13 +68,11 @@ export function SaveBar() {
             type="button"
             className="save-button"
             title="Save to your keyboard"
-            disabled={saving || reading}
-            data-busy={saving || undefined}
-            style={{ '--progress': device.progress } as React.CSSProperties}
+            disabled={reading || device.status === 'writing'}
             onClick={() => void write()}
           >
             <Icon name="disk" />
-            <span>{saving ? 'Saving…' : device.status === 'none' && !narrow ? 'Connect and save' : 'Save'}</span>
+            <span>{device.status === 'none' && !narrow ? 'Connect and save' : 'Save'}</span>
           </button>
         </>
       )}

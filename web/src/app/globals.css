@@ -409,6 +409,9 @@ button:disabled {
 }
 
 .connect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   position: relative;
   overflow: hidden;
   background: var(--ink);
@@ -422,8 +425,7 @@ button:disabled {
   color: var(--ink);
 }
 
-.connect[data-busy]::before,
-.save-button[data-busy]::before {
+.connect[data-busy]::before {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -564,6 +566,85 @@ button:disabled {
 
 /* ── Saving ────────────────────────────────────────────────────────────── */
 
+/* Out of reach while it saves, without moving anything. */
+.lock {
+  display: contents;
+}
+
+.header,
+.lock > * {
+  transition: opacity 0.25s;
+}
+
+.header[inert],
+.lock[inert] > * {
+  opacity: 0.3;
+}
+
+.app[data-saving] {
+  cursor: progress;
+}
+
+.app[data-saving] .board {
+  pointer-events: none;
+}
+
+/* The word fills up as it goes. */
+.readout[data-saving] span {
+  background: linear-gradient(90deg, var(--ink) 50%, var(--ghost) 50%) calc(100% - 100% * var(--progress)) 0 / 200% 100%;
+  background-clip: text;
+  color: transparent;
+  transition: background-position 0.35s ease-out;
+}
+
+.spinner {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+
+.spinner i {
+  width: 7px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: tap 1s infinite;
+}
+
+.spinner i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.spinner i:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.spinner i:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+@keyframes tap {
+  0%,
+  45%,
+  100% {
+    translate: 0 -2px;
+    opacity: 0.45;
+  }
+
+  18% {
+    translate: 0 2px;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner i {
+    translate: none;
+    animation-name: none;
+    opacity: 0.8;
+  }
+}
+
 .save-bar {
   position: absolute;
   bottom: 8px;
@@ -595,6 +676,39 @@ button:disabled {
 
 .save-bar p:last-child {
   padding-right: 12px;
+}
+
+.save-bar[data-kind='saving'] {
+  padding: 4px 14px;
+}
+
+.save-bar[data-kind='saving'] p {
+  padding: 6px 0;
+}
+
+.save-bar[data-kind='saving'] span {
+  opacity: 0.75;
+}
+
+.save-bar[data-kind='done'] > svg {
+  flex: none;
+  margin: 0 -6px 0 12px;
+}
+
+/* The tick draws itself. */
+.save-bar[data-kind='done'] > svg path {
+  stroke-dasharray: 24;
+  animation: draw 0.35s 0.1s ease-out backwards;
+}
+
+.save-bar[data-kind='done'] p {
+  padding-left: 0;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
 }
 
 .save-bar .save-what {
@@ -1067,6 +1181,314 @@ button:disabled {
   fill: var(--field);
   stroke: var(--ink);
   stroke-width: 2.5;
+}
+
+/* ── A coffee ──────────────────────────────────────────────────────────── */
+
+/* Hangs from the header, under the way to it. */
+.coffee {
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
+  position: absolute;
+  top: 66px;
+  right: var(--gutter);
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  width: min(400px, calc(100% - 2 * var(--gutter)));
+  padding: 16px 18px 18px 12px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--field);
+  transform-origin: 78% -20px;
+  animation: hang 0.6s var(--spring) backwards;
+}
+
+.coffee[data-leaving] {
+  opacity: 0;
+  scale: 0.9;
+  translate: 0 -14px;
+  transition: 0.2s ease-in;
+}
+
+@keyframes hang {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-5deg) scale(0.92);
+  }
+}
+
+.coffee h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  font-stretch: 118%;
+  letter-spacing: -0.02em;
+}
+
+.coffee p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 550;
+  text-wrap: pretty;
+}
+
+.coffee-ways {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0 0 6px;
+}
+
+.coffee-buy {
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
+  background: #ffd23d;
+  color: #2a1a08;
+  font-weight: 800;
+  font-stretch: 108%;
+  line-height: 44px;
+  text-align: center;
+  text-decoration: none;
+  transition: scale 0.3s var(--spring);
+}
+
+.coffee-buy:hover {
+  scale: 1.03;
+}
+
+.coffee-buy:active {
+  scale: 0.96;
+}
+
+.coffee .button {
+  height: 44px;
+  background: none;
+  color: inherit;
+}
+
+.coffee .button:hover {
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+
+.coffee :focus-visible {
+  outline-color: var(--field);
+}
+
+.cup {
+  overflow: visible;
+  transition: rotate 0.5s var(--spring);
+}
+
+.cup-body {
+  fill: #fff;
+}
+
+.cup-handle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+}
+
+/* The menu can be as light as the cup. */
+.cup {
+  filter: drop-shadow(0 0 1.5px color-mix(in oklab, var(--field) 65%, transparent));
+}
+
+/* How much is in it, from the bottom. */
+.cup-coffee {
+  fill: #8a5630;
+  transform: translateY(var(--empty));
+  transition: transform 0.9s cubic-bezier(0.3, 1.3, 0.5, 1);
+  animation: slosh 2.6s linear infinite;
+}
+
+.coffee {
+  --empty: 38px;
+}
+
+.coffee[data-mood='glad'] {
+  --empty: 12px;
+}
+
+.coffee[data-mood='full'] {
+  --empty: 2px;
+}
+
+.coffee[data-mood='sad'] {
+  --empty: 46px;
+}
+
+@keyframes slosh {
+  to {
+    translate: 35px;
+  }
+}
+
+.cup-eye {
+  fill: #fff;
+  stroke: #2a1a08;
+  stroke-width: 1.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.6s infinite;
+}
+
+.cup-eye .cup-pupil {
+  fill: #2a1a08;
+  stroke: none;
+  translate: var(--x, 0) var(--y, 0);
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    scale: 1;
+  }
+
+  97% {
+    scale: 1 0.08;
+  }
+}
+
+.cup-mouth {
+  fill: transparent;
+  stroke: #2a1a08;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transition:
+    d 0.3s,
+    fill 0.3s;
+}
+
+.coffee[data-mood='glad'] .cup-mouth,
+.coffee[data-mood='full'] .cup-mouth {
+  fill: #2a1a08;
+  d: path('M46 84Q53 97 60 84');
+}
+
+.coffee[data-mood='sad'] .cup-mouth {
+  d: path('M47 89Q53 83 59 89');
+}
+
+.coffee[data-mood='glad'] .cup {
+  rotate: -7deg;
+}
+
+.coffee[data-mood='sad'] .cup {
+  rotate: 5deg;
+}
+
+.coffee[data-mood='full'] .cup {
+  animation: hop 0.55s 2 cubic-bezier(0.4, 0, 0.3, 1);
+}
+
+@keyframes hop {
+  45% {
+    translate: 0 -12px;
+    rotate: 6deg;
+  }
+}
+
+.cup-steam {
+  fill: none;
+  stroke: color-mix(in oklab, currentColor 55%, transparent);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.cup-steam path {
+  transform-box: fill-box;
+  opacity: 0;
+  animation: steam 2.4s infinite;
+}
+
+.cup-steam path:nth-child(2) {
+  animation-delay: 0.5s;
+}
+
+.cup-steam path:nth-child(3) {
+  animation-delay: 1s;
+}
+
+.coffee[data-mood='sad'] .cup-steam,
+.coffee[data-mood='full'] .cup-steam {
+  visibility: hidden;
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+    translate: 0 30%;
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: 0 -30%;
+  }
+}
+
+.cup-hearts path {
+  fill: #ff4d6d;
+  opacity: 0;
+}
+
+.coffee[data-mood='full'] .cup-hearts path {
+  animation: heart 1.2s 2 ease-out;
+}
+
+.cup-hearts path:nth-child(2) {
+  animation-delay: 0.18s !important;
+}
+
+.cup-hearts path:nth-child(3) {
+  animation-delay: 0.36s !important;
+}
+
+@keyframes heart {
+  0% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}
+
+/* The one in the header steams while pointed at. */
+.links a:hover .steam {
+  animation: steam 1.3s infinite;
+}
+
+.steam {
+  transform-box: fill-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coffee,
+  .steam,
+  .cup,
+  .cup * {
+    animation: none !important;
+  }
+
+  .coffee .cup-steam path {
+    opacity: 1;
+  }
 }
 
 /* ── Light ─────────────────────────────────────────────────────────────── */

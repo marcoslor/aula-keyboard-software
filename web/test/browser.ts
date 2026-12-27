@@ -6,6 +6,7 @@
  */
 
 import { chromium } from 'playwright';
+import { CMD } from '@/lib/hid/protocol';
 import { MODELS } from '@/lib/models';
 import { FirmwareKeyboard } from './firmware/keyboard';
 
@@ -20,10 +21,18 @@ const check = (what: string, ok: boolean) => {
 
 let keyboard = new FirmwareKeyboard(new Uint8Array(await Bun.file(new URL('firmware/f87.bin', import.meta.url)).arrayBuffer()));
 const browser = await chromium.launch({ channel: 'chrome' });
+/** Milliseconds each packet takes. */
+let pace = 0;
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(15_000);
 page.on('pageerror', (e) => check(`no errors on the page: ${e.message}`, false));
-await page.exposeFunction('exchange', (report: number[]) => keyboard.exchange(Uint8Array.from(report)).map((p) => [...p]));
+await page.exposeFunction('exchange', async (report: number[]) => {
+  if (pace) await Bun.sleep(pace);
+  const said = keyboard.exchange(Uint8Array.from(report)).map((p) => [...p]);
+  // Its clock only runs when told to, and pictures are drawn as time passes.
+  if (report[1] === CMD.show) keyboard.pass(12);
+  return said;
+});
 await page.addInitScript(() => {
   const heard = new Set<(e: unknown) => void>();
   const say = (window as unknown as { exchange(r: number[]): Promise<number[][]> }).exchange;
@@ -76,6 +85,36 @@ await page.locator(`#key-${F87.byCode.get('CapsLock')!.index}`).focus();
 await page.keyboard.press('Enter');
 await page.getByRole('button', { name: 'Press a key to assign' }).click();
 await page.keyboard.press('KeyT');
+await save();
+
+await tab('Light');
+await page.getByRole('button', { name: 'Waterfall', exact: true }).click();
+pace = 45;
+await page.keyboard.press('ControlOrMeta+KeyS');
+await page.waitForTimeout(900);
+const locked = () => page.locator('.header').evaluate((e) => (e as HTMLElement).inert);
+check('nothing can be changed while it saves', await locked());
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-saving.png') });
+await page.locator('.save-bar[data-kind=done]').waitFor();
+if (process.env.SHOT) await page.waitForTimeout(150).then(() => page.screenshot({ path: process.env.SHOT!.replace('.png', '-saved.png') }));
+check('and after that everything is back', !(await locked()) && keyboard.effect === 16);
+pace = 0;
+
+const flash = keyboard.flash.slice();
+await page.locator('.shelves').getByRole('button', { name: 'Live' }).click();
+await page.getByRole('button', { name: 'Reef', exact: true }).click();
+await page.waitForTimeout(1200);
+keyboard.pass(1);
+const blue = [...keyboard.lit.values()].filter(([r, , b]) => b > r).length;
+check(`a live animation is on the keys: ${blue} of them are blue`, keyboard.lit.size > 80 && blue > 40);
+await page.getByRole('button', { name: 'Stop', exact: true }).click();
+await page.waitForTimeout(400);
+keyboard.pass(1);
+check('stopping it clears them', keyboard.lit.size === 0);
+keyboard.pass(2500);
+check('and its own lighting comes back, with nothing stored', keyboard.lit.size > 80 && keyboard.effect === 16 && keyboard.flash.every((b, i) => b === flash[i]));
+await page.locator('.shelves').getByRole('button', { name: 'Effects' }).click();
+await page.getByRole('button', { name: 'Ripples', exact: true }).click();
 await save();
 
 keyboard = keyboard.restart();

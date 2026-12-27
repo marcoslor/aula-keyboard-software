@@ -31,6 +31,7 @@ import {
   type Draft,
   type SavedDraft,
 } from './draft';
+import { STRANGER, askedNow, cameBy, mayAsk, type Fondness } from './fondness';
 import { play } from './player';
 
 export const MODES = [
@@ -187,6 +188,13 @@ interface State extends Shelf {
   macro: number;
 
   device: Device;
+  /** Changes are on their way to the keyboard. It can't take key presses then, and this page takes no edits. */
+  saving: boolean;
+  fondness: Fondness;
+  /** The question about a coffee is on screen. */
+  asking: boolean;
+  /** Goes up with every reason for the board to celebrate. */
+  cheers: number;
   notice: Notice | null;
   log: LogEntry[];
 }
@@ -197,7 +205,7 @@ interface Actions {
   setMode(mode: Mode): void;
   setColorway(id: ColorwayId): void;
   toggleRoom(dimNow: boolean): void;
-  set(patch: Partial<Pick<State, 'zone' | 'scene' | 'boardView' | 'matchHint' | 'gauge' | 'coloring' | 'selection' | 'trying' | 'tryingLive' | 'showSettings' | 'hinted' | 'size' | 'layer' | 'tool' | 'brush' | 'brush2' | 'macro' | 'notice'>>): void;
+  set(patch: Partial<Pick<State, 'zone' | 'scene' | 'boardView' | 'matchHint' | 'gauge' | 'coloring' | 'selection' | 'trying' | 'tryingLive' | 'showSettings' | 'hinted' | 'size' | 'layer' | 'tool' | 'brush' | 'brush2' | 'macro' | 'notice' | 'fondness' | 'asking' | 'cheers'>>): void;
 
   /** Turns a light off, or back on as it was. */
   toggleLight(light: 'keys' | StripId): void;
@@ -220,6 +228,8 @@ interface Actions {
   reconnect(arrived?: HIDDevice): Promise<void>;
   /** Connects first if need be. */
   write(): Promise<void>;
+  /** Counts today, for `fondness`. */
+  greet(): void;
   /** Picks up settings changed on the keyboard itself. */
   refresh(): Promise<void>;
   /** Stops waiting for a sleeping keyboard. */
@@ -266,6 +276,9 @@ export const NO_KEYS: ReadonlySet<number> = new Set();
 const UNDO_LIMIT = 100;
 const LOG_LIMIT = 400;
 const HISTORY_LIMIT = 30;
+/** A save is on screen for at least this long. */
+const SAVING_MS = 700;
+const ASK_MS = 1800;
 /** How long a deletion stays on screen, with its Undo. */
 const REMOVED_MS = 8000;
 
@@ -319,7 +332,7 @@ const benches = new Map<ModelId, Pick<State, 'base' | 'draft' | 'past' | 'future
 /** What the browser remembers: what people made, and where they were. */
 const KEPT = [
   ...SHELF,
-  ...(['model', 'shelves', 'calibrations', 'matchHint'] as const),
+  ...(['model', 'shelves', 'calibrations', 'matchHint', 'fondness'] as const),
   ...(['mode', 'zone', 'boardView', 'tool', 'size', 'brush', 'brush2', 'showSettings'] as const),
 ] as const;
 
@@ -567,6 +580,10 @@ export const useStore = create<State & Actions>()(
         macro: 0,
 
         device: NO_DEVICE,
+        saving: false,
+        fondness: STRANGER,
+        asking: false,
+        cheers: 0,
         notice: null,
         log: [],
 
@@ -679,6 +696,7 @@ export const useStore = create<State & Actions>()(
           if (!keyboard && get().device.status === 'none') await get().connect();
           const { draft, base, device, matching } = get();
           if (!keyboard || device.status !== 'ready' || matching || differencesNone(base, draft)) return;
+          set({ saving: true });
           // These are written whole, so what is there has to be known first.
           const { layers = [], macros } = changesBetween(base, draft);
           const needed = PARTS.filter((p) => unchecked.has(p) && (p === 'macros' ? macros : layers.some((l) => p === `layer${l.id}`)));
@@ -686,16 +704,20 @@ export const useStore = create<State & Actions>()(
             patchDevice({ status: 'writing', progress: 0 });
             const kb = keyboard;
             for (const part of needed) if (unchecked.has(part)) await checkPart(kb, part);
-            if (keyboard !== kb) return;
+            if (keyboard !== kb) {
+              set({ saving: false });
+              return;
+            }
             patchDevice({ status: 'ready' });
             if (needed.some((p) => unchecked.has(p))) {
-              set({ notice: { kind: 'error', text: 'Your keyboard’s current keys and macros didn’t come through over Bluetooth, and saving now could overwrite some. Try again, or use the dongle.' } });
+              set({ saving: false, notice: { kind: 'error', text: 'Your keyboard’s current keys and macros didn’t come through over Bluetooth, and saving now could overwrite some. Try again, or use the dongle.' } });
               return;
             }
             return get().write();
           }
           try {
-            const now = await send(base, draft);
+            // Over in a blink, nobody would know what that was.
+            const [now] = await Promise.all([send(base, draft), new Promise((r) => setTimeout(r, SAVING_MS))]);
             const said = summary(differences(base, draft));
             remember(now, said || 'Saved');
             set((s) => ({
@@ -704,12 +726,17 @@ export const useStore = create<State & Actions>()(
               borrowed: null,
               draft: s.draft === draft ? now : s.draft,
               known: saveDraft(now),
+              saving: false,
+              fondness: { ...s.fondness, saves: s.fondness.saves + 1 },
               notice: { kind: 'done', text: 'Saved to your keyboard' },
             }));
+            // Something just worked, so it's a good moment. After the board is done with it.
+            if (mayAsk(get().fondness)) setTimeout(() => set((s) => ({ asking: true, fondness: askedNow(s.fondness) })), ASK_MS);
           } catch (e) {
-            set({ notice: { kind: 'error', text: explain(e) } });
+            set({ saving: false, notice: { kind: 'error', text: explain(e) } });
           }
         },
+        greet: () => set((s) => ({ fondness: cameBy(s.fondness) })),
         refresh: async () => {
           if (refreshing !== 'no') {
             refreshing = 'again';
@@ -745,7 +772,7 @@ export const useStore = create<State & Actions>()(
           keyboard?.close();
           keyboard = null;
           handle = null;
-          set({ device: NO_DEVICE, matching: null });
+          set({ device: NO_DEVICE, matching: null, saving: false });
         },
 
         startMatching: async (another = false) => {

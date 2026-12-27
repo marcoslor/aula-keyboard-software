@@ -53,6 +53,12 @@ export interface SceneState {
   /** What the LEDs' levels look like. */
   tone: Tone;
   strips: Record<StripId, StripShow>;
+  /** How much of a save is done, 0–1, or null when nothing is being saved. */
+  saving: number | null;
+  /** The last one didn't work out. */
+  failed: boolean;
+  /** Goes up when there's something to celebrate, and a wave goes over the board. */
+  cheers: number;
   selection: ReadonlySet<number>;
   /** Shown as if pointed at. */
   hinted: ReadonlySet<number>;
@@ -91,6 +97,11 @@ const LIFT = 0.16;
 const LEAN = { yaw: 0.5, pitch: 0.26 };
 /** Pixels of pull that get it halfway there. More pull gives less and less. */
 const STIFF = 260;
+/**
+ * The wave that goes over the board during a save, in board widths: how wide it
+ * is, how fast it may go, and how much light is left where it hasn't been.
+ */
+const WAVE = { width: 0.065, speed: 1.3, rush: 2.1, dusk: 0.08 };
 /** The spring that holds the board to its view and snaps it back. */
 const ANCHOR = 190;
 const DAMPING = 17;
@@ -320,6 +331,8 @@ export class BoardScene {
   private readonly held = new Set<number>();
   private readonly ghosts = new Map<number, number>();
   private readonly lamp = new Float32Array(SLOTS * 3);
+  /** Where the wave of a save is, across the board, and how dark it is ahead of it. */
+  private wave: { at: number; dusk: number; t: number; leaving: boolean; glad: boolean } | null = null;
   private pointer: { mode: 'key' | 'lean'; x: number; y: number; last: number | null } | null = null;
   /** Where the pointer went down, until it moves: then it's a drag, not a click. */
   private click: { x: number; y: number } | null = null;
@@ -418,6 +431,7 @@ export class BoardScene {
   update(next: SceneState): void {
     const prev = this.state;
     this.state = next;
+    if (prev && prev.cheers !== next.cheers) this.wave ??= { at: -0.15, dusk: 0, t: 0, leaving: true, glad: true };
     // Saved settings arrive just after the first ones. Until something is drawn, nothing has to move.
     if (!prev || !this.drawnAt) {
       this.begin(this.bodyOf(next.model.id));
@@ -817,12 +831,13 @@ export class BoardScene {
     if (this.pace.frame(gap)) this.fit();
 
     let moving = this.stepFlight(dt);
+    const waving = this.stepWave(dt);
     const lights = this.stepLights(dt);
     moving = this.stepKeys(dt) || moving;
     moving = this.stepCamera(dt) || moving;
     moving = this.stepRoom(dt) || moving;
     if (moving || lights || this.dirty || (this.stripsDue && now - this.drawnAt >= (this.body.sim.still && !this.state.show ? STRIPS_WAIT.alone : STRIPS_WAIT.along))) this.draw(now);
-    if (moving || this.stripsDue || this.playing()) this.frame = requestAnimationFrame(this.tick);
+    if (moving || waving || this.stripsDue || this.playing()) this.frame = requestAnimationFrame(this.tick);
   };
 
   private draw(now: number): void {
@@ -837,6 +852,47 @@ export class BoardScene {
   private playing(): boolean {
     const { strips, model, show } = this.state!;
     return show !== null || !this.body.sim.still || stripsOf(model).some((id) => stripMoves(strips[id]));
+  }
+
+  /** Follows a save from left to right. Its lead is the progress, but it never jumps, and it always gets to the end. */
+  private stepWave(dt: number): boolean {
+    const { saving, failed } = this.state!;
+    if (saving !== null && (!this.wave || this.wave.leaving)) this.wave = { at: -0.15, dusk: 0, t: 0, leaving: false, glad: false };
+    const w = this.wave;
+    if (!w) return false;
+    w.t += dt;
+    this.keysBusy = true;
+    // One last picture without it.
+    this.shown.version = -1;
+    w.leaving = saving === null;
+    if (saving !== null) {
+      w.dusk = approach(w.dusk, 1, dt, 9);
+      w.at += Math.min(WAVE.speed, Math.max(0, mix(-0.02, 0.94, saving) - w.at) * 7) * dt;
+    } else if (failed) {
+      w.dusk = approach(w.dusk, 0, dt, 7, 0.02);
+      if (!w.dusk) this.wave = null;
+    } else {
+      if (!w.glad) w.dusk = approach(w.dusk, 1, dt, 9);
+      w.at += WAVE.rush * dt * (w.glad ? 0.6 : 1);
+      if (w.at > 1.2) this.wave = null;
+    }
+    return true;
+  }
+
+  /** How high the wave is at a place across the board, 0–1. It breathes, so waiting doesn't look like being stuck. */
+  private crest(x: number): number {
+    const w = this.wave;
+    if (!w || (w.leaving && this.state!.failed)) return 0;
+    const off = (across(x) - w.at) / WAVE.width;
+    return Math.exp(-off * off) * (w.leaving ? 1 : 0.8 + 0.2 * Math.sin(w.t * 7));
+  }
+
+  /** The share of its own light a place keeps: all of it once the wave has been there. */
+  private kept(x: number): number {
+    const w = this.wave;
+    if (!w) return 1;
+    const ahead = Math.min(1, Math.max(0, (across(x) - w.at) / WAVE.width + 0.5));
+    return 1 - ahead * w.dusk * (1 - WAVE.dusk);
   }
 
   private stepLights(dt: number): boolean {
@@ -864,9 +920,11 @@ export class BoardScene {
     for (let i = 0; i < body.model.keys.length; i++) {
       light(tone, rgb, lamp, i * 3);
       // Landing on their switches, they come on one after the other.
-      const on = flight ? rising(flight.plan, flight.t, across(body.felt[i].position.x)) : 1;
+      const { x } = body.felt[i].position;
+      const on = (flight ? rising(flight.plan, flight.t, across(x)) : 1) * this.kept(x);
+      const crest = this.crest(x) * 0.85;
       for (let c = 0; c < 3; c++) {
-        const v = lamp[i * 3 + c] * on + (flight ? flight.lamps[i * 4 + c] * fading(flight.t) : 0);
+        const v = lamp[i * 3 + c] * on * (1 - crest) + crest + (flight ? flight.lamps[i * 4 + c] * fading(flight.t) : 0);
         if (Math.abs(ledData[i * 4 + c] - v) > 0.0015) changed = true;
         ledData[i * 4 + c] = v;
       }
@@ -948,7 +1006,7 @@ export class BoardScene {
       };
       step(KEY.hover, this.hovered === key.index || hinted.has(key.index) ? 1 : 0, 20);
       step(KEY.mark, selected ? 1 : 0, 16);
-      if (!step(KEY.y, Math.fround(CAP_Y + (selected ? LIFT : 0) - (down ? TRAVEL : 0)), down ? 40 : 18)) return;
+      if (!step(KEY.y, Math.fround(CAP_Y + (selected ? LIFT : 0) - TRAVEL * Math.max(down ? 1 : 0, this.calm ? 0 : this.crest(body.felt[slot].position.x))), down ? 40 : 18)) return;
       moved = true;
     });
     if (moved) this.renderer.shadowMap.needsUpdate = true;

@@ -1,4 +1,4 @@
-import { SITE } from '@/lib/site';
+import { COFFEE, SITE } from '@/lib/site';
 
 const LINKS = [
   {
@@ -21,8 +21,13 @@ const LINKS = [
   {
     name: 'Buy me a coffee',
     short: 'Buy me a coffee',
-    href: 'https://buymeacoffee.com/marcoslor',
-    icon: <path fill="none" stroke="currentColor" strokeWidth="2.1" d="M4 9.5h13V15a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M13 3v3" />,
+    href: COFFEE,
+    icon: (
+      <g fill="none" stroke="currentColor" strokeWidth="2.1">
+        <path d="M4 9.5h13V15a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
+        <path className="steam" d="M8 3v3M13 3v3" />
+      </g>
+    ),
   },
 ];
 

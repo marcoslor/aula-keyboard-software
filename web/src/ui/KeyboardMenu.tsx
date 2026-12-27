@@ -7,6 +7,7 @@ import { useStore } from '@/state/store';
 import { BoardShape } from './BoardShape';
 import { Icon } from './Icon';
 import { Links } from './Links';
+import { Spinner } from './Spinner';
 
 /** Three caps that tell the colour versions apart. */
 function Caps({ id }: { id: ColorwayId }) {
@@ -43,7 +44,14 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
           style={{ '--progress': device.progress } as CSSProperties}
           onClick={() => void connect()}
         >
-          {device.status === 'connecting' ? 'Reading…' : 'Connect keyboard'}
+          {device.status === 'connecting' ? (
+            <>
+              <Spinner />
+              Reading
+            </>
+          ) : (
+            'Connect keyboard'
+          )}
         </button>
       )}
       <div id="keyboard-menu" className="keyboard-menu board-menu" popover="auto" onBeforeToggle={(e) => (setOpen(e.newState === 'open'), setPointed(null))}>

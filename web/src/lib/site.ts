@@ -27,3 +27,5 @@ export const GUIDES = [
   { path: '/not-detected', name: 'Keyboard not detected' },
   { path: '/pt', name: 'Português' },
 ] as const;
+
+export const COFFEE = 'https://buymeacoffee.com/marcoslor';
