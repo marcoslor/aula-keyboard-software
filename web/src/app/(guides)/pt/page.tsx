@@ -30,7 +30,7 @@ export default function Page() {
       <h1>Software de teclado AULA</h1>
       <p>
         Um aplicativo grátis que faz o trabalho do driver da AULA direto no navegador. Funciona no Mac, no Windows e no Linux, sem instalar nada, com
-        o F75, F87, F87 Pro e F99. O aplicativo está em inglês.
+        o F65, F65 Pro, F75, F87, F87 Pro, F99, F99 Pro e F108. O aplicativo está em inglês.
       </p>
       {/* eslint-disable-next-line @next/next/no-img-element -- already the right size and format */}
       <img src="/app.webp" width={1440} height={900} alt="Software de teclado AULA com o teclado em 3D e um efeito RGB" />
@@ -47,7 +47,7 @@ export default function Page() {
 
       <h2>Como mudar a cor sem software</h2>
       <p>
-        No F87 e no F87 Pro, segure Fn e aperte Delete para mudar a cor, ou Insert para mudar o efeito. No F75 e no F99, é Fn com Tab ou com \. Os atalhos de
+        No F87 e no F87 Pro, segure Fn e aperte Delete para mudar a cor, ou Insert para mudar o efeito. Nos outros, é Fn com Tab ou com \. Os atalhos de
         fábrica do F87:
       </p>
       <table>
@@ -64,11 +64,11 @@ export default function Page() {
       <h2>Como conectar por Bluetooth</h2>
       <p>
         Segure Fn e 1 por cerca de três segundos, até a luz piscar rápido. Depois escolha o teclado no Bluetooth do computador ou do celular. As teclas 2 e 3
-        guardam outros dois aparelhos. É igual no F75, F87 e F99.
+        guardam outros dois aparelhos. No F65 e no F65 Pro, use E, R e T.
       </p>
 
       <h2>Como ver a bateria</h2>
-      <p>Segure Fn e aperte B. No F75, a fileira de números acende: cada tecla vale cerca de 10%. No F87 e no F99, a faixa de luz mostra o nível.</p>
+      <p>Segure Fn e aperte B. No F75, F65 e F65 Pro, a fileira de números acende: cada tecla vale cerca de 10%. Nos outros, a faixa de luz mostra o nível.</p>
 
       <h2>Como resetar o teclado</h2>
       <p>Segure Fn e Esc por cerca de cinco segundos. As luzes, as teclas e os ajustes voltam ao padrão.</p>

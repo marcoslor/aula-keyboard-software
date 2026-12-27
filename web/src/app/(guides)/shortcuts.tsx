@@ -11,11 +11,12 @@ export function keyFor(model: Model, action: KeyCode): string | undefined {
   return key && label(key);
 }
 
-/** The F87 Pro stands for the F87 too: they have the same shortcuts. */
+/** Those side by side have the same shortcuts for everything in these tables. */
 const COLUMNS = [
   { name: 'F75', model: MODELS.f75 },
   { name: 'F87, F87 Pro', model: MODELS.f87pro },
-  { name: 'F99', model: MODELS.f99 },
+  { name: 'F99, F99 Pro, F108', model: MODELS.f99 },
+  { name: 'F65', model: MODELS.f65 },
 ];
 
 /** The same jobs side by side on every keyboard. A job can have another code on another keyboard. */

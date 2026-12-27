@@ -13,7 +13,7 @@ export default function Page() {
     <>
       <h1>How to change the color on an AULA keyboard</h1>
       <p>
-        On the F75 and F99, hold <strong>Fn and press Tab</strong> for the next color. On the F87 and F87 Pro, it’s <strong>Fn and Delete</strong>. Each press
+        On most of them, hold <strong>Fn and press Tab</strong> for the next color. On the F87 and F87 Pro, it’s <strong>Fn and Delete</strong>. Each press
         moves on to the next one.
       </p>
 
@@ -46,16 +46,16 @@ export default function Page() {
 
       <h2>Change or turn off the light strip</h2>
       <p>
-        The strips have their own shortcuts. Going through the modes, one of them is off. The F87 and F87 Pro have two: the strip by the badge, and the side
-        lights.
+        The strips have their own shortcuts. Going through the modes, one of them is off. The F87, F87 Pro and F108 have two: the strip by the badge, and
+        the side lights.
       </p>
       <FnTable
         rows={[
           ['Next mode', 0x08000002, 0x08000001],
-          ['Next color', 0x08020002],
+          ['Next color', 0x08020002, 0x08020001],
         ]}
       />
-      <p>For the side lights of the F87 and F87 Pro, use Fn and Right Shift for the mode, and Fn and / for the color.</p>
+      <p>For the side lights of the F87 and F87 Pro, use Fn and Right Shift for the mode, and Fn and / for the color. On the F108 it’s Left Shift and Z.</p>
     </>
   );
 }

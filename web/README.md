@@ -12,6 +12,10 @@ bun test
 
 Everything that differs between keyboards is in `src/lib/models.ts` (its codes, strips and factory settings), `src/lib/layout.ts` (its keys), `src/lib/colorways.ts` (the colours it's sold in) and `src/scene/geometry.ts` (its case). Then give it a page in `src/app/(guides)`, listed in `src/lib/site.ts`, and a row in the tables of `/supported` and the project README.
 
+## Live animations
+
+The animations the computer plays are in `src/lib/shows.ts`, one function each: it draws colours on keys, a little later each time. `src/state/player.ts` sends them to the keyboard, picture by picture. To add one, give it a name in `SHOWS` and a function in `ACTS`.
+
 ## How it's checked
 
 The app was made by reverse-engineering AULA's stock firmware and its controller software. So the tests also run the real thing: [AULA's firmware in an emulator](test/firmware/README.md) has to understand what the app sends, act on it, save it and give it back, and only its settings may change.

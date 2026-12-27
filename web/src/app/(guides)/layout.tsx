@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { GUIDES, SITE } from '@/lib/site';
+import { COFFEE, GUIDES, SITE } from '@/lib/site';
 import './guides.css';
 
 export default function GuideLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +20,7 @@ export default function GuideLayout({ children }: { children: React.ReactNode })
             </Link>
           ))}
           <a href={SITE.repo}>GitHub</a>
-          <a href="https://buymeacoffee.com/marcoslor">Buy me a coffee</a>
+          <a href={COFFEE}>Buy me a coffee</a>
         </nav>
         <p>An unofficial project, not affiliated with AULA.</p>
       </footer>

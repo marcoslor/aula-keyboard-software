@@ -19,22 +19,22 @@ export default function Page() {
       <table>
         <tbody>
           <tr>
-            <th scope="row">F75</th>
+            <th scope="row">F75, F65, F65 Pro</th>
             <td>The number row lights up. Each key is about 10%, so 1 to 9 means 90%.</td>
           </tr>
           <tr>
-            <th scope="row">F87, F87 Pro</th>
+            <th scope="row">F87, F87 Pro, F108</th>
             <td>The strip by the badge becomes a gauge. Each of its five lights is about 20%.</td>
           </tr>
           <tr>
-            <th scope="row">F99</th>
+            <th scope="row">F99, F99 Pro</th>
             <td>The light strip becomes a gauge.</td>
           </tr>
         </tbody>
       </table>
 
       <h2>Turn the battery display off</h2>
-      <p>On the F87 and F87 Pro, press Fn and Left Shift to get the strip’s normal light back. On the F99, it’s Fn and Right Shift.</p>
+      <p>On the F87 and F87 Pro, press Fn and Left Shift to get the strip’s normal light back. On the F99, F99 Pro and F108, it’s Fn and Right Shift.</p>
 
       <h2>See the exact percentage</h2>
       <p>

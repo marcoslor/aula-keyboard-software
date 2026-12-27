@@ -4,7 +4,7 @@
 
 **Set up your AULA keyboard from the browser, on Mac, Windows or Linux. No driver to install.**
 
-Works with the F75, F87, F87 Pro and F99, and [more are coming](#what-it-supports).
+Works with the F65, F65 Pro, F75, F87, F87 Pro, F99, F99 Pro and F108. [See what's tested](#what-it-supports).
 
 [**Open the app**](https://aula-keyboard-software.vercel.app)
 
@@ -18,11 +18,14 @@ Works with the F75, F87, F87 Pro and F99, and [more are coming](#what-it-support
 
 - **See it before you save it.** A 3D copy of your keyboard plays every effect the way the real one does.
 - **Paint each key**, or start from one of 78 ready-made designs.
+- **Play live animations** the keyboard doesn't have: fire, a reef, fireworks, tennis, a clock, or a message that scrolls over the keys. Press keys and they react.
 - **Set all the lights at once** with scenes: keys, badge strip and side lights.
 - **Change what any key does**, including with Fn held.
 - **Record macros**, or type the text you want one to write.
 - **Keep profiles**, export them to a file, and undo anything.
 - **Match the colours** on screen to the ones your switches really show.
+
+<img src="docs/screenshots/live.png" width="900" alt="The message Hello scrolling over the keys of an F108, one of twelve live animations">
 
 | Paint | Scenes |
 |:---:|:---:|
@@ -69,8 +72,10 @@ Your settings stay in your browser, with no account.
 | Firefox, Safari, phones | ❌ Not supported | They can't talk to keyboards |
 | **F75** | 🟡 Not tested |  |
 | **F87** | 🟡 Not tested | Tested with [its firmware](web/test/firmware/README.md), not a real one |
-| **F99** | 🟡 Not tested |  |
-| F87 TK, F65, F99 Pro | 🔵 Soon |  |
+| **F99**, **F99 Pro** | 🟡 Not tested |  |
+| **F108** | 🟡 Not tested |  |
+| **F65**, **F65 Pro** | 🟡 Not tested |  |
+| F87 TK | 🔵 Soon |  |
 | F87 Pro V2 | ❌ Not supported | Use [AULA HUB](https://www.aulastar.com/aula-hub/) |
 | F75 Max | ❌ Not supported | Use [AULA HUB](https://www.aulastar.com/aula-hub/) |
 | F108 Pro, F108 Pro V2 | ❌ Not supported | Use [AULA HUB](https://www.aulastar.com/aula-hub/) |
@@ -95,7 +100,8 @@ Tried something that isn't tested? [Tell us how it went](https://github.com/marc
 | Ready-made key designs | 78 | ❌ |
 | Side lights and badge strip | ✅ | ❌ |
 | Match colors to your switches | ✅ | ❌ |
-| Music and animated lighting | ❌ | ✅ |
+| Animations played by the computer | ✅ | ✅ |
+| Lights that follow music | ❌ | ✅ |
 | Remap keys | ✅ | ✅ |
 | Fn, Fn2 and Tap layers | ✅ | ✅ |
 | Record macros | ✅ | ✅ |

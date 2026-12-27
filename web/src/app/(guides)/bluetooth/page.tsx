@@ -26,7 +26,10 @@ export default function Page() {
       </ol>
 
       <h2>Use it with up to three devices</h2>
-      <p>1, 2 and 3 each remember one device. Hold to pair a new one, or press briefly to switch to it.</p>
+      <p>
+        1, 2 and 3 each remember one device. Hold to pair a new one, or press briefly to switch to it. On the F65 and F65 Pro the keys are E, R and T, because
+        Fn and the numbers are the F keys there.
+      </p>
       <FnTable
         rows={[
           ['Bluetooth 1', 0x07000005],

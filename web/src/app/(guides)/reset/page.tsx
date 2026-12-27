@@ -12,7 +12,7 @@ export default function Page() {
     <>
       <h1>How to reset an AULA keyboard</h1>
       <p>
-        Hold <strong>Fn and Esc for about five seconds</strong>. The F75, F87, F87 Pro and F99 all use the same keys.
+        Hold <strong>Fn and Esc for about five seconds</strong>. It’s the same on every keyboard the app knows.
       </p>
 
       <h2>What it changes</h2>

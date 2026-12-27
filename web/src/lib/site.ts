@@ -18,6 +18,8 @@ export const GUIDES = [
   { path: '/f75', name: 'AULA F75' },
   { path: '/f87', name: 'AULA F87' },
   { path: '/f99', name: 'AULA F99' },
+  { path: '/f108', name: 'AULA F108' },
+  { path: '/f65', name: 'AULA F65' },
   { path: '/change-color', name: 'Change the color' },
   { path: '/bluetooth', name: 'Bluetooth pairing' },
   { path: '/battery', name: 'Check the battery' },

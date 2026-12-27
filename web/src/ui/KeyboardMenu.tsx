@@ -39,6 +39,7 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
         <button
           type="button"
           className="connect"
+          aria-label={device.status === 'connecting' ? undefined : 'Connect keyboard'}
           disabled={device.status === 'connecting'}
           data-busy={device.status === 'connecting' || undefined}
           style={{ '--progress': device.progress } as CSSProperties}
@@ -50,7 +51,9 @@ export function KeyboardMenu({ dim }: { dim: boolean }) {
               Reading
             </>
           ) : (
-            'Connect keyboard'
+            <span>
+              Connect<span> keyboard</span>
+            </span>
           )}
         </button>
       )}

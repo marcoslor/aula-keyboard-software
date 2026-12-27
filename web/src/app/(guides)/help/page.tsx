@@ -44,9 +44,9 @@ export default function Page() {
 
       <h2>How do I do it without software?</h2>
       <p>
-        On the F87 and F87 Pro, hold Fn and press Insert for the next effect, or Delete for the next colour. On the F75 and F99 it’s Fn and \, or Tab. See
+        On the F87 and F87 Pro, hold Fn and press Insert for the next effect, or Delete for the next colour. On the others it’s Fn and \, or Tab. See
         <Link href="/change-color">all the lighting shortcuts</Link>, how to <Link href="/bluetooth">pair over Bluetooth</Link>, <Link href="/battery">check the battery</Link>{' '}
-        or <Link href="/reset">reset the keyboard</Link>, or every shortcut for the <Link href="/f75">F75</Link>, <Link href="/f87">F87</Link> and <Link href="/f99">F99</Link>.
+        or <Link href="/reset">reset the keyboard</Link>, or every shortcut for the <Link href="/f75">F75</Link>, <Link href="/f87">F87</Link>, <Link href="/f99">F99</Link>, <Link href="/f108">F108</Link> and <Link href="/f65">F65</Link>.
       </p>
 
       <h2 id="safe">Is it safe?</h2>
