@@ -1,8 +1,10 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { EFFECT_PER_KEY } from '@/lib/hid/protocol';
 import { useStore } from '@/state/store';
+import type { View } from '@/scene/board-scene';
+import { lead } from '@/ui/Board';
 import { Icon } from '@/ui/Icon';
 import { MatchOffer } from '@/ui/MatchOffer';
 import { MatchPanel } from '@/ui/MatchPanel';
@@ -13,19 +15,12 @@ import { MacroList, MacroNames } from './MacrosList';
 import { Dots, Pick, Ribbons, Sections, Steps, openLamp } from './parts';
 import { Room } from './Room';
 import { Art, OwnRow } from './Row';
+import { REST, Swipes } from './swipe';
 
-/** Where the eye rests, as a share of the list's height. The light that's there is the one in view. */
-const EYE = 0.38;
-/** A jump has surely landed by then. */
-const LANDED = 900;
-/** How far to push the wheel over the keyboard to get to the next light. */
-const PUSH = 40;
-/** A pause this long ends a push. */
-const REST = 180;
-/** Until then it may still be speeding up, and after that it only coasts. */
-const COAST = 650;
-/** This many ready-made ones are in view before asking for all. */
-const FEW = 6;
+/** How far the keyboard goes along with a swipe before it's enough for a step. */
+const GIVE = 0.4;
+/** Fingers on a trackpad spread by far fewer pixels than they swipe. */
+const PINCH = 7;
 
 /** What goes beside the keyboard for the section that's open. */
 export function List({ colors, stage }: { colors: readonly string[]; stage: RefObject<HTMLElement | null> }) {
@@ -34,77 +29,82 @@ export function List({ colors, stage }: { colors: readonly string[]; stage: RefO
     <>
       <Sections />
       {matching ? (
-        <div className="list pane matching">
-          <MatchPanel />
+        <div className="column">
+          <div className="list pane matching">
+            <MatchPanel />
+          </div>
         </div>
       ) : mode === 'light' ? (
         <Lights colors={colors} stage={stage} />
       ) : mode === 'keys' ? (
         <>
           <Layers />
-          <KeysList colors={colors} />
+          <div className="column"><KeysList colors={colors} /></div>
         </>
       ) : mode === 'macros' ? (
         <>
           <MacroNames />
-          <MacroList />
+          <div className="column"><MacroList /></div>
         </>
       ) : (
         <>
           <BoardViews />
-          <BoardList key={boardView} />
+          <div className="column"><BoardList key={boardView} /></div>
         </>
       )}
     </>
   );
 }
 
-/** Turns the wheel over the keyboard into steps, one for each push however long it coasts. */
-function useSteps(stage: RefObject<HTMLElement | null>, step: (by: 1 | -1) => void) {
-  const act = useRef(step);
+/** Swiping or pinching on the keyboard, or turning the wheel over it, goes from light to light. */
+function useSwipes(stage: RefObject<HTMLElement | null>, there: readonly LampId[], lamp: LampId) {
+  const now = useRef({ there, lamp });
   useEffect(() => {
-    act.current = step;
+    now.current = { there, lamp };
   });
   useEffect(() => {
     const el = stage.current!;
-    let [sum, last, spentAt, low] = [0, 0, 0, Infinity];
+    const [swipes, pinches] = [new Swipes(), new Swipes()];
+    let resting = 0;
     const roll = (e: WheelEvent) => {
-      if (e.ctrlKey || (e.target as Element).closest('.list, .lamps, [popover]')) return;
-      const by = e.deltaY * (e.deltaMode ? 30 : 1);
-      const now = e.timeStamp;
-      if (now - last > REST && now - spentAt > COAST) [sum, spentAt] = [0, 0];
-      last = now;
-      if (spentAt) {
-        // Coasting only slows down, so speeding up is another push.
-        const again = now - spentAt > COAST && Math.abs(by) > low * 2 + 8;
-        if (now - spentAt > COAST) low = Math.min(low, Math.abs(by));
-        if (!again) return;
-        [sum, spentAt] = [0, 0];
+      if ((e.target as Element).closest('.column, .lamps, [popover]') || useStore.getState().saving) return;
+      // Or the browser goes back a page, or makes everything bigger.
+      e.preventDefault();
+      const { there, lamp } = now.current;
+      const from = Math.max(0, there.indexOf(lamp));
+      const pinch = e.ctrlKey;
+      const along = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 'X' : 'Y';
+      const by = e[`delta${along}`] * (e.deltaMode ? 30 : 1) * (pinch ? -PINCH : 1);
+      // A mouse's wheel turns in clicks of 120. On a Mac they're only a few pixels each.
+      const notch = !pinch && Math.abs((e as unknown as { wheelDeltaX: number; wheelDeltaY: number })[`wheelDelta${along}`]) % 120 === 0;
+      const { at, step } = (pinch ? pinches : swipes).feed(by, e.timeStamp, notch);
+      // Pinching close goes back to the whole keyboard, wherever one is.
+      const to = (way: number) => (pinch ? (way < 0 ? there[0] : from ? undefined : there[1]) : there[from + way]);
+      clearTimeout(resting);
+      if (step) {
+        lead(null);
+        const next = to(step);
+        if (next && next !== lamp) openLamp(next);
+        return;
       }
-      sum += by;
-      if (Math.abs(sum) < PUSH) return;
-      [spentAt, low] = [now, Infinity];
-      act.current(sum > 0 ? 1 : -1);
+      const next = at ? to(Math.sign(at)) : undefined;
+      lead(next && next !== lamp ? (next === 'keys' ? 'light' : (next as View)) : null, Math.abs(at) * GIVE);
+      resting = window.setTimeout(() => (swipes.start(), pinches.start(), lead(null)), REST);
     };
-    el.addEventListener('wheel', roll, { passive: true });
-    return () => el.removeEventListener('wheel', roll);
+    el.addEventListener('wheel', roll, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', roll);
+      clearTimeout(resting);
+      lead(null);
+    };
   }, [stage]);
 }
 
-/**
- * Which light, and one list with all of them. Scrolling on from one light gets
- * to the next, and the keyboard turns to it. What's chosen opens where it stands.
- */
+/** Which light, and what there is for it. Every light has its own list, and scrolling one stays in it. */
 function Lights({ colors, stage }: { colors: readonly string[]; stage: RefObject<HTMLElement | null> }) {
   const lamps = useLamps();
   const { zone, live, draft, set } = useStore();
   const lamp = lamps.find((l) => l.id === zone) ?? lamps[0];
-  const list = useRef<HTMLDivElement>(null);
-  /** The light that scrolling got to. Any other was asked for elsewhere, so the list has to go there. */
-  const reached = useRef<LampId>('keys');
-  const jumping = useRef(0);
-  /** The keyboard was scrolled, so the list just changes over. */
-  const fromBoard = useRef(false);
 
   // Whenever paint is on the keys, they can be painted.
   const painted = !live && draft.config.effect === EFFECT_PER_KEY;
@@ -112,38 +112,11 @@ function Lights({ colors, stage }: { colors: readonly string[]; stage: RefObject
     if (lamp.id === 'keys' && zone !== (painted ? 'paint' : 'keys')) set({ zone: painted ? 'paint' : 'keys' });
   }, [lamp.id, zone, painted, set]);
 
-  useEffect(() => {
-    const el = list.current!;
-    const quiet = fromBoard.current;
-    fromBoard.current = false;
-    if (reached.current === lamp.id) return;
-    reached.current = lamp.id;
-    clearTimeout(jumping.current);
-    jumping.current = window.setTimeout(() => (jumping.current = 0), quiet ? 120 : LANDED);
-    const to = el.querySelector<HTMLElement>(`[data-lamp=${lamp.id}]`)!;
-    el.scrollTo({ top: lamp.id === 'keys' ? 0 : to.offsetTop - 24, behavior: quiet ? 'instant' : 'smooth' });
-  }, [lamp.id]);
-
-  // Over the keyboard, the wheel goes from light to light on the keyboard itself.
-  useSteps(stage, (by) => {
-    const there = lamps.filter((l) => l.id !== 'looks');
-    const next = there[Math.max(0, there.indexOf(lamp)) + by];
-    if (!next) return;
-    fromBoard.current = true;
-    openLamp(next.id);
-  });
-
-  const look = () => {
-    const el = list.current!;
-    if (jumping.current) return;
-    const sections = [...el.querySelectorAll<HTMLElement>('[data-lamp]')];
-    const end = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
-    const at = end ? sections.at(-1) : sections.findLast((s) => s.offsetTop <= el.scrollTop + el.clientHeight * EYE);
-    const id = (at ?? sections[0]).dataset.lamp as LampId;
-    if (id === reached.current) return;
-    reached.current = id;
-    openLamp(id);
-  };
+  useSwipes(
+    stage,
+    lamps.filter((l) => l.id !== 'looks').map((l) => l.id),
+    lamp.id,
+  );
 
   return (
     <>
@@ -163,15 +136,43 @@ function Lights({ colors, stage }: { colors: readonly string[]; stage: RefObject
             </button>
           ))}
       </div>
-      <div className="list" ref={list} onScroll={look}>
-        {lamps.map((l) => (
-          <section key={l.id} data-lamp={l.id} aria-label={l.name}>
-            {l.id !== 'keys' && <h2 className="lamp-name">{l.name}</h2>}
-            <Entries lamp={l} colors={colors} />
-          </section>
-        ))}
-      </div>
+      <LampList key={lamp.id} lamp={lamp} colors={colors} />
     </>
+  );
+}
+
+/** The keys have so much to choose from that each kind gets a list. Opening one changes nothing. */
+function LampList({ lamp, colors }: { lamp: Lamp; colors: readonly string[] }) {
+  const kinds = lamp.id === 'keys' ? lamp.groups.map((g) => g.name) : [];
+  const chosen = lamp.groups.find((g) => g.choices.some((c) => c.on));
+  const at = chosen?.choices.find((c) => c.on)?.id;
+  /** The kind opened by hand, until something else is chosen. */
+  const [opened, setOpened] = useState<{ kind: string; at?: string } | null>(null);
+  const kind = opened?.at === at && opened ? opened.kind : (chosen?.name ?? kinds[0]);
+  const list = useRef<HTMLDivElement>(null);
+
+  // It opens at what's chosen.
+  useLayoutEffect(() => {
+    const el = list.current!;
+    const on = el.querySelector<HTMLElement>('.entry[data-on]');
+    el.scrollTop = on && on.offsetTop + on.offsetHeight > el.clientHeight ? on.offsetTop - el.clientHeight * 0.25 : 0;
+  }, [kind]);
+
+  return (
+    <div className="column">
+      {kinds.length > 0 && (
+        <div className="kinds" role="group" aria-label="Kind">
+          {kinds.map((k) => (
+            <button key={k} type="button" aria-pressed={k === kind} onClick={() => setOpened({ kind: k, at })}>
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="list" ref={list} aria-label={lamp.name} role="group">
+        <Entries lamp={kinds.length ? { ...lamp, groups: lamp.groups.filter((g) => g.name === kind) } : lamp} colors={colors} />
+      </div>
+    </div>
   );
 }
 
@@ -197,29 +198,12 @@ function Entries({ lamp, colors }: { lamp: Lamp; colors: readonly string[] }) {
         <Fragment key={g.name}>
           {(n > 0 || lamp.make) && <h2>{g.name}</h2>}
           {g.make && <Make {...g.make} />}
-          <Group choices={g.choices} few={g.name === 'Painted'} lamp={lamp} colors={colors} />
+          {g.choices.map((c) => (
+            <Entry key={c.id} choice={c} lamp={lamp} colors={colors} />
+          ))}
         </Fragment>
       ))}
     </div>
-  );
-}
-
-function Group({ choices, few, lamp, colors }: { choices: readonly Choice[]; few: boolean; lamp: Lamp; colors: readonly string[] }) {
-  const [all, setAll] = useState(false);
-  const own = choices.filter((c) => c.own).length;
-  const shown = all || !few ? choices : choices.filter((c, i) => c.on || i < own + FEW);
-  return (
-    <>
-      {shown.map((c) => (
-        <Entry key={c.id} choice={c} lamp={lamp} colors={colors} />
-      ))}
-      {shown.length < choices.length && (
-        <button type="button" className="row add" onClick={() => setAll(true)}>
-          <Icon name="down" />
-          Show all {choices.length}
-        </button>
-      )}
-    </>
   );
 }
 

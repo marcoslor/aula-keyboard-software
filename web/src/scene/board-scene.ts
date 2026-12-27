@@ -322,6 +322,7 @@ export class BoardScene {
   private font = 'sans-serif';
   private pose: Pose = { ...POSES.light };
   private velocity: Pose = { yaw: 0, pitch: 0, x: 0, z: 0, near: 0 };
+  private toward: { view: View; part: number } | null = null;
   /** How far a hand has leaned the board from its view, and how fast it moves. */
   private lean = { yaw: 0, pitch: 0 };
   private swing = { yaw: 0, pitch: 0 };
@@ -513,9 +514,15 @@ export class BoardScene {
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  private poseOf({ view, colorway }: SceneState): Pose {
-    if (view === 'badge' || view === 'edge') return this.body.places[view].pose;
-    return (colorway.frontPrint && FRONT_POSES[view]) || POSES[view];
+  /** Goes part of the way to another view, following a hand. Null goes back. */
+  lead(view: View | null, part = 0): void {
+    this.toward = view && { view, part };
+    this.redraw();
+  }
+
+  private poseOf({ view, colorway }: Pick<SceneState, 'view' | 'colorway'>): Pose {
+    if (view === 'badge' || view === 'edge') return { ...this.body.places[view].pose };
+    return { ...((colorway.frontPrint && FRONT_POSES[view]) || POSES[view]) };
   }
 
   /** A point just over the back edge of a key, in CSS pixels. */
@@ -1105,6 +1112,10 @@ export class BoardScene {
   private stepCamera(dt: number): boolean {
     const state = this.state!;
     const target = this.poseOf(state);
+    if (this.toward) {
+      const next = this.poseOf({ ...state, view: this.toward.view });
+      for (const axis of ['yaw', 'pitch', 'x', 'z', 'near'] as const) target[axis] = mix(target[axis], next[axis], this.toward.part);
+    }
     let moving = false;
 
     // Sprung, so the board arrives with a little weight behind it.

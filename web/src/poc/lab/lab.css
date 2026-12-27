@@ -10,7 +10,7 @@
 .frame { position: absolute; inset: 0; display: grid; padding: 16px 28px 0; column-gap: 36px; pointer-events: none;
   grid: 'sections top top' auto 'lamps slot list' minmax(0, 1fr) / 184px minmax(0, 1fr) 372px; }
 .frame > :not(.slot) { pointer-events: auto; }
-.frame :where(.sections, .lamps, .list) button { border: 0; background: none; text-align: left; }
+.frame :where(.sections, .lamps, .column) button { border: 0; background: none; text-align: left; }
 .slot { grid-area: slot; justify-self: center; align-self: center; width: 100%; max-width: 1080px; height: 100%; max-height: 640px; translate: 0 -3%; }
 .top { grid-area: top; display: flex; gap: 8px; justify-self: end; align-self: start; }
 .saves { position: absolute; bottom: 20px; height: 0; }
@@ -26,7 +26,8 @@
 .lamps button:hover { background: var(--well); }
 .lamps button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
 /* Beside the tall names there's nothing, so the list starts under the buttons. */
-.list { grid-area: list; container-type: inline-size; margin-top: -96px; padding: 28px 0 110px; overflow: auto; scrollbar-width: none; overscroll-behavior: contain;
+.column { grid-area: list; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: -88px; }
+.list { flex: 1; min-height: 0; container-type: inline-size; padding: 20px 0 110px; overflow: auto; scrollbar-width: none; overscroll-behavior: contain;
   mask: var(--fade-up) 0 0 / 16px 28px repeat-x, var(--fade-down) 0 100% / 16px 28px repeat-x, linear-gradient(#000 0 0) 0 28px / 100% calc(100% - 56px) no-repeat; }
 
 @media (min-width: 1241px) and (min-aspect-ratio: 1/1) {
@@ -41,7 +42,7 @@
   .lamps { flex-direction: row; flex-wrap: wrap; }
   .lamps button { padding: 6px 12px; font-size: 15px; }
   .lamps small { font-size: 13px; }
-  .list { margin-top: 0; padding-top: 12px; }
+  .column { margin-top: 8px; }
 }
 
 /* Taller than wide: the keyboard on top, and all there is to choose below it. */
@@ -53,7 +54,7 @@
   .sections button:not([aria-pressed='true']) { color: color-mix(in oklab, var(--ink) 78%, var(--field)); }
   .lamps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
   .lamps button { padding: 7px 10px; font-size: clamp(13.5px, 1.9vw, 18px); }
-  .list { margin-top: 0; padding-top: 28px; }
+  .column { margin-top: 10px; }
   .top { width: 100%; justify-content: space-between; }
 }
 @media (max-width: 760px) {
@@ -238,3 +239,10 @@
   .lab .top:has(.connect) .caps { display: none; }
   .lab .top .connect { padding: 0 11px; font-stretch: 100%; }
 }
+
+/* ── Kinds of light for the keys ── */
+.frame .kinds { display: flex; flex: none; gap: 18px; padding: 0 14px 4px; }
+.kinds button { padding: 4px 0; font-size: 17px; font-weight: 750; color: var(--soft); }
+.kinds button:hover { color: var(--ink); }
+.kinds button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+@media (max-width: 760px) { .lamps[aria-label="Lights"] > .add { display: none; } }

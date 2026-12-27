@@ -79,7 +79,18 @@ export interface Box {
 
 const flat = (colors: readonly string[]) => colors.flatMap((c) => hexToRgb(c)!.map((v) => v / 255));
 
-function start(canvas: HTMLCanvasElement) {
+interface Painter {
+  gl: WebGL2RenderingContext;
+  at(name: string): WebGLUniformLocation | null;
+}
+/**
+ * One for every room there is. Browsers keep only so many, and take the oldest
+ * away when there are more: that would be the keyboard's.
+ */
+let shared: Painter | null = null;
+const painter = (): Painter | null => (shared && !shared.gl.isContextLost() ? shared : (shared = start(document.createElement('canvas'))));
+
+function start(canvas: HTMLCanvasElement): Painter | null {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
   const program = gl.createProgram();
@@ -130,9 +141,7 @@ export function Room({ colors, board, tall }: { colors: readonly string[]; board
   useEffect(() => {
     const el = canvas.current!;
     const box = el.parentElement!;
-    const context = start(el);
-    if (!context) return;
-    const { gl, at } = context;
+    const ctx = el.getContext('2d', { alpha: false })!;
     const born = performance.now();
     const halo = { x: 0, y: 0, z: 0 };
     const fill = { at: 0, on: 0 };
@@ -174,6 +183,12 @@ export function Room({ colors, board, tall }: { colors: readonly string[]; board
       halo.y = ease(halo.y, pointer.y, dt, 0.16);
       halo.z = ease(halo.z, inside ? (pointer.down ? 1.5 : 0.75) : 0, dt, 0.3);
 
+      const by = painter();
+      if (!by) return;
+      const { gl, at } = by;
+      // It only grows, because making it another size takes long.
+      if (gl.canvas.width < cols) gl.canvas.width = cols;
+      if (gl.canvas.height < rows) gl.canvas.height = rows;
       gl.viewport(0, 0, cols, rows);
       gl.uniform2f(at('uSize'), w, height);
       gl.uniform1f(at('uCell'), cell);
@@ -198,6 +213,7 @@ export function Room({ colors, board, tall }: { colors: readonly string[]; board
       gl.uniform3fv(at('uColors'), flat(shown));
       gl.uniform3fv(at('uBefore'), flat(before));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      ctx.drawImage(gl.canvas, 0, gl.canvas.height - rows, cols, rows, 0, 0, cols, rows);
     };
 
     const still = () => draw(performance.now(), 0);

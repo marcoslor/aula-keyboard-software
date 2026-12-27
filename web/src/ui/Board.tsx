@@ -36,6 +36,10 @@ const matchKeys = (model: Model, step: number): ReadonlySet<number> => {
 const partOf = (zone: Zone): Part | null => (zone === 'paint' || zone === 'live' ? 'keys' : zone === 'looks' ? null : zone);
 const partName = (model: Model, part: Part) => (part === 'keys' ? 'Keys' : model.strips[part]);
 
+let shown: BoardScene | null = null;
+/** Goes part of the way to another view, for as long as a swipe lasts. It happens too often to go through React. */
+export const lead = (view: View | null, part?: number) => shown?.lead(view, part);
+
 /** A key picked up in Keys, and the one it's over. */
 let carried: { from: number; to: number | null } | null = null;
 
@@ -133,7 +137,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       },
       calm,
     );
-    scene.current = s;
+    scene.current = shown = s;
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font-archivo');
     document.fonts.load(`800 40px ${font}`).then(() => scene.current === s && s.setFont(font));
 
@@ -172,7 +176,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       window.removeEventListener('pointerover', locks);
       document.removeEventListener('visibilitychange', seen);
       clearTimeout(leaving);
-      scene.current = null;
+      scene.current = shown = null;
       s.dispose();
     };
   }, [calm]);
