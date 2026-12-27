@@ -13,6 +13,11 @@ import { FirmwareKeyboard } from './firmware/keyboard';
 const site = process.argv[2] ?? 'http://localhost:3000';
 const F87 = MODELS.f87;
 const steps: string[] = [];
+/** Waits for something to be so, as a busy computer can take a while. */
+async function until(so: () => boolean | Promise<boolean>, ms = 10_000): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await so()) return true;
+  return false;
+}
 const check = (what: string, ok: boolean) => {
   steps.push(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   console.log(steps.at(-1));
@@ -78,7 +83,7 @@ check('connecting picks the right keyboard by itself', /^F87(,|$)/.test((await m
 
 await page.getByRole('button', { name: 'Ripples', exact: true }).click();
 await save();
-check('an effect runs on the keyboard after Save', keyboard.effect === 7);
+check('an effect runs on the keyboard after Save', await until(() => keyboard.effect === 7));
 
 await tab('Keys');
 await page.locator(`#key-${F87.byCode.get('CapsLock')!.index}`).focus();
@@ -103,9 +108,12 @@ pace = 0;
 const flash = keyboard.flash.slice();
 await page.locator('.shelves').getByRole('button', { name: 'Live' }).click();
 await page.getByRole('button', { name: 'Reef', exact: true }).click();
-await page.waitForTimeout(1200);
-keyboard.pass(1);
-const blue = [...keyboard.lit.values()].filter(([r, , b]) => b > r).length;
+let blue = 0;
+await until(() => {
+  keyboard.pass(1);
+  blue = [...keyboard.lit.values()].filter(([r, , b]) => b > r).length;
+  return keyboard.lit.size > 80 && blue > 40;
+});
 check(`a live animation is on the keys: ${blue} of them are blue`, keyboard.lit.size > 80 && blue > 40);
 const mini = page.context().waitForEvent('page');
 await page.getByRole('button', { name: 'Pop out', exact: true }).click();
@@ -118,10 +126,9 @@ const hide = (hidden: boolean) =>
   }, hidden);
 const pixels = () => page.locator('canvas.board').evaluate((e) => (e as HTMLCanvasElement).width);
 await hide(true);
-await page.waitForTimeout(10_500);
-const away = await pixels();
+const away = await until(async () => (await pixels()) === 1, 25_000);
 await hide(false);
-check('out of sight, the board gives its memory back, and takes it again', away === 1 && (await pixels()) > 1000);
+check('out of sight, the board gives its memory back, and takes it again', away && (await until(async () => (await pixels()) > 1000)));
 await page.getByRole('button', { name: 'Stop', exact: true }).click();
 check('stopping closes the small window', (await mini).isClosed() || (await (await mini).waitForEvent('close').then(() => true)));
 await page.waitForTimeout(400);
@@ -136,13 +143,13 @@ await save();
 keyboard = keyboard.restart();
 await page.reload();
 await page.locator('.connect').waitFor({ state: 'detached' });
-await page.waitForTimeout(1500);
-check('it reconnects after a reload', /^F87(,|$)/.test((await mine.innerText()).trim()));
+check('it reconnects after a reload', await until(async () => /^F87(,|$)/.test((await mine.innerText()).trim())));
 await tab('Keys');
-const caps = await page.locator(`#key-${F87.byCode.get('CapsLock')!.index}`).innerText();
+let caps = '';
+await until(async () => /: T$/.test((caps = await page.locator(`#key-${F87.byCode.get('CapsLock')!.index}`).innerText())));
 check(`a remapped key survives switching both off: ${caps}`, /: T$/.test(caps));
 await tab('Light');
-check('and so does the effect', (await page.getByRole('button', { name: 'Ripples', exact: true }).getAttribute('aria-pressed')) === 'true');
+check('and so does the effect', await until(async () => (await page.getByRole('button', { name: 'Ripples', exact: true }).getAttribute('aria-pressed')) === 'true'));
 await page.screenshot({ path: process.env.SHOT });
 
 await Promise.race([browser.close(), Bun.sleep(3000)]);
