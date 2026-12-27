@@ -107,7 +107,23 @@ await page.waitForTimeout(1200);
 keyboard.pass(1);
 const blue = [...keyboard.lit.values()].filter(([r, , b]) => b > r).length;
 check(`a live animation is on the keys: ${blue} of them are blue`, keyboard.lit.size > 80 && blue > 40);
+const mini = page.context().waitForEvent('page');
+await page.getByRole('button', { name: 'Pop out', exact: true }).click();
+check('the small window shows it too', await (await mini).locator('canvas').isVisible());
+// This browser never says that a page is hidden, so this does.
+const hide = (hidden: boolean) =>
+  page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+const pixels = () => page.locator('canvas.board').evaluate((e) => (e as HTMLCanvasElement).width);
+await hide(true);
+await page.waitForTimeout(10_500);
+const away = await pixels();
+await hide(false);
+check('out of sight, the board gives its memory back, and takes it again', away === 1 && (await pixels()) > 1000);
 await page.getByRole('button', { name: 'Stop', exact: true }).click();
+check('stopping closes the small window', (await mini).isClosed() || (await (await mini).waitForEvent('close').then(() => true)));
 await page.waitForTimeout(400);
 keyboard.pass(1);
 check('stopping it clears them', keyboard.lit.size === 0);

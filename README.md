@@ -18,7 +18,7 @@ Works with the F65, F65 Pro, F75, F87, F87 Pro, F99, F99 Pro and F108. [See what
 
 - **See it before you save it.** A 3D copy of your keyboard plays every effect the way the real one does.
 - **Paint each key**, or start from one of 78 ready-made designs.
-- **Play live animations** the keyboard doesn't have: fire, a reef, fireworks, tennis, a clock, or a message that scrolls over the keys. Press keys and they react.
+- **Play live animations** the keyboard doesn't have: fire, a reef, fireworks, tennis, a clock, or a message that scrolls over the keys. Press keys and they react. They play from the page, so it has to [stay open](https://aula-keyboard-software.vercel.app/live).
 - **Set all the lights at once** with scenes: keys, badge strip and side lights.
 - **Change what any key does**, including with Fn held.
 - **Record macros**, or type the text you want one to write.

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { CODE_BADGE_MODE, CODE_BATTERY, LAYERS } from '@/lib/actions';
 import { EFFECTS, STRIP_MODES, effectInfo, gaugeOf } from '@/lib/effects';
@@ -19,6 +20,7 @@ import { RemovedNote } from './Owned';
 import { PaintShelf } from './PaintShelf';
 import { LightMenu } from './LightMenu';
 import { EffectLight, PaintLight, ShowLight, StripLight } from './Preview';
+import { canPopOut, popOut } from './Mini';
 import { useCalm, useNarrow } from './hooks';
 import { lightingOf } from './selectors';
 import { Spectrum } from './Spectrum';
@@ -69,7 +71,7 @@ function KeyLights() {
 
 /** Animations the computer plays on the keys. */
 function LiveShelf() {
-  const { draft, live, showSettings, device, startShow, stopShow, set } = useStore();
+  const { draft, live, mini, showSettings, device, startShow, stopShow, set } = useStore();
   const linked = device.status === 'ready' || device.status === 'writing';
   const change = (patch: Partial<ShowSettings>) => set({ showSettings: { ...showSettings, ...patch } });
   const sample = (id: ShowId) => () => ({ id, show: new ShowSim(MODELS[draft.model], id, () => useStore.getState().showSettings, 5) });
@@ -94,15 +96,27 @@ function LiveShelf() {
             )}
           </>
         )}
-        <p className="note">
-          {!live
-            ? 'Your computer plays these on the keys. Nothing is saved to the keyboard.'
-            : linked
-              ? 'It plays from this page, so keep the tab open.'
-              : 'Connect your keyboard to see it there.'}
-          {live && live.id !== 'clock' && live.id !== 'message' && ' Press keys to join in.'}
-        </p>
-        {live && <Button onClick={stopShow}>Stop</Button>}
+        <div className="live-foot">
+          <p className="note">
+            {!live && 'Your computer plays these on the keys. Nothing is saved to the keyboard.'}
+            {live && !linked && 'Connect your keyboard to see it there.'}
+            {live && live.id !== 'clock' && live.id !== 'message' && ' Press keys to join in.'}
+            {live && linked && (
+              <>
+                {mini ? ' Keep this tab open too. ' : ` Keep this tab open. Out of sight, browsers slow it down${canPopOut() ? ', unless you pop it out' : ''}. `}
+                <Link href="/live" target="_blank">
+                  Why?
+                </Link>
+              </>
+            )}
+          </p>
+          {live && (
+            <div className="buttons">
+              {linked && !mini && canPopOut() && <Button onClick={() => void popOut()}>Pop out</Button>}
+              <Button onClick={stopShow}>Stop</Button>
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

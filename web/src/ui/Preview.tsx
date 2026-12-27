@@ -35,6 +35,11 @@ const FRAME_MS = 45;
 let last = 0;
 let frame = 0;
 function loop(now: number) {
+  // Browsers see to this themselves, except while the small window is open.
+  if (document.hidden) {
+    frame = 0;
+    return;
+  }
   frame = requestAnimationFrame(loop);
   if (now - last < FRAME_MS) return;
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -51,10 +56,11 @@ function loop(now: number) {
 function wake(r: Running | undefined) {
   if (!r) return;
   r.live = true;
-  if (frame || !r.seen) return;
+  if (frame || !r.seen || document.hidden) return;
   last = performance.now() - FRAME_MS;
   frame = requestAnimationFrame(loop);
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => running.forEach(wake));
 /** Scrolled away, or in a closed menu, nobody sees them. */
 const watcher =
   typeof IntersectionObserver === 'undefined'
@@ -79,7 +85,7 @@ function animate(canvas: Element, play: Running['play']) {
 /** An LED in the dark: never quite black, so the shape stays visible. */
 const one = new Float32Array(3);
 const seen = new Float32Array(3);
-const led = (tone: Tone, rgb: Float32Array, i: number) => {
+export const led = (tone: Tone, rgb: Float32Array, i: number) => {
   for (let c = 0; c < 3; c++) one[c] = rgb[i * 3 + c];
   lightOnScreen(tone, one, seen);
   return `rgb(${Math.round(30 + seen[0] * 225)},${Math.round(34 + seen[1] * 221)},${Math.round(46 + seen[2] * 209)})`;

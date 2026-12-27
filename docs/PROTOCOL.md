@@ -274,6 +274,8 @@ Command `88`: the host sends whole frames with no preamble, nothing is echoed an
 
 The OEM driver sends a packet every 12 ms, and so does the web app. It brings similar colours together until a frame fits in about nine packets, which gives some eight frames a second. Over the cable, a frame is one report. That one hasn't been tried on a real keyboard, or read from its firmware.
 
+In a hidden tab, Chrome on a Mac stretches each 12 ms wait to about 100 ms, in workers too, so a frame takes most of a second. It stays at full speed while the page has a Picture-in-Picture window open.
+
 There is more on this in [STREAMING.md](../python-cli/STREAMING.md), written before the firmware was read.
 
 ### Audiobar Layout

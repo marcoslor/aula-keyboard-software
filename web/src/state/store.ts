@@ -177,6 +177,8 @@ interface State extends Shelf {
   /** The same, only on the board, while pointed at. */
   tryingLive: Live | null;
   showSettings: ShowSettings;
+  /** The small window that shows it too. */
+  mini: Window | null;
   /** Keys the thing under the pointer would change. */
   hinted: ReadonlySet<number>;
   layer: LayerId;
@@ -570,6 +572,7 @@ export const useStore = create<State & Actions>()(
         trying: null,
         live: null,
         tryingLive: null,
+        mini: null,
         showSettings: { brightness: 4, speed: 2, text: 'Hello' },
         hinted: NO_KEYS,
         layer: 0,

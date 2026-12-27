@@ -11,7 +11,7 @@ import { light, lightOnScreen, type Tone } from '@/lib/tone';
 import { Body, SLOTS, hasBars, type Pose, type Rect } from './body';
 import { HOP, MOVE, REPRINT, SWAP, capAt, capGone, closed, coming, fading, going, mix, reshaped, rising, type CapAt, type Plan } from './flight';
 import { PLATE_Y, capHeight } from './geometry';
-import { BADGE, badgeCanvas, legendCanvas, paintBadge, paintFronts, paintLegends, pxOf, type CapLabel } from './legends';
+import { BADGE, SHEET, badgeCanvas, paintBadge, paintFronts, paintLegends, pxOf, type CapLabel } from './legends';
 import { Pace } from './pace';
 import { between, resample, rimOf, setMorph, type Rim } from './rim';
 import { CAP_Y, KEY, SMOKE, boardUniforms, groundShadowMaterial, lit, poolMaterial, shadowOf, spillMaterial, type CapUniforms } from './shading';
@@ -270,8 +270,10 @@ export class BoardScene {
 
   private readonly uniforms = boardUniforms();
   // Two sets of legends, to fade from one to the other.
-  private readonly tops = [0, 1].map(() => new THREE.CanvasTexture(legendCanvas()));
-  private readonly fronts = [0, 1].map(() => new THREE.CanvasTexture(legendCanvas()));
+  private readonly tops = [0, 1].map(() => new THREE.Texture());
+  private readonly fronts = [0, 1].map(() => new THREE.Texture());
+  /** Where they are painted. Each goes to the graphics card at once, as they are too large to have around twice. */
+  private readonly sheet = document.createElement('canvas');
   private printing = 0;
   /** What each set was last painted with. */
   private readonly printed = ['', ''];
@@ -348,6 +350,10 @@ export class BoardScene {
   /** The strips changed since the last picture, and when that was. */
   private stripsDue = false;
   private drawnAt = 0;
+  /** Nobody is looking, and what takes the most memory is gone. */
+  private resting = false;
+  /** What changed in the meantime. */
+  private missed: SceneState | null = null;
   private readonly pace = new Pace();
   private readonly resize: ResizeObserver;
 
@@ -373,6 +379,7 @@ export class BoardScene {
       // The board is never seen from low enough to need more.
       t.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     }
+    this.sheet.width = 0;
     const u = this.uniforms;
     [u.uTop0.value, u.uTop1.value] = this.tops;
     [u.uFront0.value, u.uFront1.value] = this.fronts;
@@ -399,6 +406,7 @@ export class BoardScene {
     canvas.addEventListener('pointerup', this.onPointerUp);
     canvas.addEventListener('pointercancel', this.onPointerUp);
     canvas.addEventListener('pointerleave', this.onPointerLeave);
+    canvas.addEventListener('webglcontextrestored', this.restore);
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
@@ -416,12 +424,49 @@ export class BoardScene {
     c.removeEventListener('pointerup', this.onPointerUp);
     c.removeEventListener('pointercancel', this.onPointerUp);
     c.removeEventListener('pointerleave', this.onPointerLeave);
+    c.removeEventListener('webglcontextrestored', this.restore);
     this.scene.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     const { badge, edge } = this.strips;
     for (const x of [...this.bodies.values(), ...this.sets, ...Object.values(this.materials), badge.texture, edge.texture, this.badgeTexture, ...this.tops, ...this.fronts]) x.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
+    this.sheet.width = 0;
   }
+
+  /** Gives back most of its memory while nobody is looking. Everything else stays, so that it's back in an instant. */
+  rest(): void {
+    // Two keyboards at once would take more to put back, and that's rare.
+    if (this.resting || this.flight || !this.drawnAt) return;
+    this.resting = true;
+    cancelAnimationFrame(this.frame);
+    clearTimeout(this.spare);
+    // Nothing wakes it until it's back.
+    this.frame = -1;
+    for (const t of [...this.tops, ...this.fronts]) t.dispose();
+    this.printed.fill('');
+    this.sheet.width = 0;
+    this.renderer.setSize(1, 1, false);
+  }
+
+  /** Somebody looks again. */
+  back(): void {
+    if (!this.resting) return this.redraw();
+    this.resting = false;
+    this.frame = 0;
+    this.restore();
+    this.fit();
+    this.prepare();
+    const { missed } = this;
+    this.missed = null;
+    if (missed) this.update(missed);
+  }
+
+  /** Paints the legends that the graphics card lost. */
+  private restore = (): void => {
+    if (this.resting || !this.state) return;
+    this.printed.fill('');
+    this.paint();
+  };
 
   setFont(font: string): void {
     this.font = font;
@@ -429,6 +474,10 @@ export class BoardScene {
   }
 
   update(next: SceneState): void {
+    if (this.resting) {
+      this.missed = next;
+      return;
+    }
     const prev = this.state;
     this.state = next;
     if (prev && prev.cheers !== next.cheers) this.wave ??= { at: -0.15, dusk: 0, t: 0, leaving: true, glad: true };
@@ -458,7 +507,8 @@ export class BoardScene {
   }
 
   private wake(): void {
-    if (this.frame) return;
+    // A browser stops the frames of a hidden page, but not while it has a small window open.
+    if (this.frame || document.hidden) return;
     this.previous = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -804,11 +854,19 @@ export class BoardScene {
     this.uniforms.uPx.value.setComponent(set, pxOf(model));
     this.uniforms.uPrint.value.setComponent(set, colorway.frontPrint ? 1 : 0);
     this.uniforms.uClear.value.setComponent(set, colorway.clearTops && !editing ? 1 : 0);
-    paintLegends(this.tops[set].image, model, colorway, this.font, labels, editing);
-    this.tops[set].needsUpdate = true;
+    const { sheet } = this;
+    if (!sheet.width) Object.assign(sheet, { width: SHEET.w, height: SHEET.h });
+    paintLegends(sheet, model, colorway, this.font, labels, editing);
+    this.upload(this.tops[set]);
     if (!colorway.frontPrint) return;
-    paintFronts(this.fronts[set].image, model, this.font, labels, editing);
-    this.fronts[set].needsUpdate = true;
+    paintFronts(sheet, model, this.font, labels, editing);
+    this.upload(this.fronts[set]);
+  }
+
+  private upload(t: THREE.Texture): void {
+    t.image = this.sheet;
+    t.needsUpdate = true;
+    this.renderer.initTexture(t);
   }
 
   /** Shows new legends in place of the old ones. */
@@ -827,7 +885,7 @@ export class BoardScene {
     const gap = Math.max(0, now - this.previous);
     const dt = Math.min(0.05, gap / 1000);
     this.previous = now;
-    if (!this.state) return;
+    if (!this.state || document.hidden) return;
     if (this.pace.frame(gap)) this.fit();
 
     let moving = this.stepFlight(dt);
@@ -1133,7 +1191,7 @@ export class BoardScene {
   private fit(): void {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
-    if (!w || !h || !this.state) return;
+    if (!w || !h || !this.state || this.resting) return;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.pace.share);
     this.renderer.setSize(w, h, false);
     // The same view as if the canvas ended with its stage.
