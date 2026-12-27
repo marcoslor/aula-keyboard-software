@@ -1,8 +1,10 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useContext } from 'react';
 import { useStore } from '@/state/store';
+import { Surface } from './Frame';
 import { useLamps, type Lamp } from './lamps';
+import { Material } from './Material';
 import { Dots, Pick, Ribbons, Sections, Steps, openLamp } from './parts';
 
 /** One: a column for where you are, and one long list. What's chosen opens where it stands. */
@@ -31,6 +33,7 @@ export function Rail() {
 }
 
 function List({ lamp }: { lamp: Lamp }) {
+  const { name, colors, moving } = useContext(Surface);
   return (
     <div className="list">
       {lamp.off && (
@@ -43,6 +46,7 @@ function List({ lamp }: { lamp: Lamp }) {
           {n > 0 && <h2>{g.name}</h2>}
           {g.choices.map((c) => (
             <div key={c.id} className="entry" data-on={c.on || undefined}>
+              {c.on && name !== 'Flat' && <Material key={name} row name={name} colors={[colors[1], ...colors.slice(1)]} most={0.72} moving={moving} />}
               <Pick choice={c} className="row">
                 {c.name}
                 <Dots>{c.art}</Dots>

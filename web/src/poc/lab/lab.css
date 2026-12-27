@@ -131,3 +131,14 @@
 .names h3 { margin-left: 12px; }
 .lab[data-lab='Desk'] :is(.save-bar, .lab-switch) { left: calc((100% - 730px) / 2); }
 .lab[data-lab='Desk'] .desk-nav { bottom: 112px; }
+
+/* ── Materials ── */
+.material { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.entry { position: relative; }
+.entry > .material { border-radius: 14px; }
+.entry > :not(.material) { position: relative; }
+.lab-switch button { padding: 5px 10px; border: 0; border-radius: 6px; background: none; color: var(--soft); }
+.lab-switch button[aria-pressed='true'] { background: var(--well); color: var(--ink); }
+.lab-materials { bottom: 42px; }
+.lab[data-lab='List'] .save-bar { bottom: 84px; }
+.lab-switch { padding: 2px; border-radius: 8px; background: var(--field); }
