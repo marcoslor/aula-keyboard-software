@@ -8,6 +8,7 @@ import { lead } from '@/ui/Board';
 import { Icon } from '@/ui/Icon';
 import { MatchOffer } from '@/ui/MatchOffer';
 import { MatchPanel } from '@/ui/MatchPanel';
+import { Large } from '@/ui/Preview';
 import { BoardList, BoardViews } from './BoardList';
 import { KeysList, Layers } from './KeysList';
 import { useLamps, type Choice, type Lamp, type LampId } from './lamps';
@@ -212,12 +213,14 @@ function Entry({ choice: c, lamp, colors }: { choice: Choice; lamp: Lamp; colors
   return (
     <div className="entry" data-on={c.on || undefined}>
       {c.on && <Room colors={colors} />}
-      <OwnRow own={c.own} art={<Art art={c.art} parts={c.parts} />}>
-        <Pick choice={c}>
-          <span>{c.name}</span>
-          <Art art={c.art} parts={c.parts} />
-        </Pick>
-      </OwnRow>
+      <Large value={c.on}>
+        <OwnRow own={c.own} art={<Art art={c.art} parts={c.parts} />}>
+          <Pick choice={c}>
+            <span>{c.name}</span>
+            <Art art={c.art} parts={c.parts} />
+          </Pick>
+        </OwnRow>
+      </Large>
       {c.on && c.parts && (
         <div className="parts">
           {c.parts.map((p) => (

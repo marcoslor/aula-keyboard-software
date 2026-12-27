@@ -31,7 +31,7 @@ function useSceneName(draft: Draft): string | null {
 }
 
 /** The giant word behind the keyboard: whatever is being edited right now. */
-export function Readout({ always }: { /** Up close to a strip too, where it's left to whoever shows it to hide it. */ always?: boolean }) {
+export function Readout() {
   const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration, live, tryingLive, saving } = useStore();
   const painting = useStore(isPainting);
   const draft = trying ?? own;
@@ -41,7 +41,7 @@ export function Readout({ always }: { /** Up close to a strip too, where it's le
   let word = '';
   let ink: RGB[] | null = null;
   // Up close to a strip there's no room behind the board.
-  if (mode === 'light' && (always || zone === 'keys' || zone === 'paint' || zone === 'live' || zone === 'looks')) word = showing ? showName(showing.id) : scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
+  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'live' || zone === 'looks')) word = showing ? showName(showing.id) : scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
   if (painting) {
     word = tool === 'eraser' ? 'Eraser' : rgbToHex(brush);
     if (tool !== 'eraser') ink = [brush, tool === 'gradient' ? brush2 : brush];

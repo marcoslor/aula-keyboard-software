@@ -6,7 +6,7 @@ import { factoryReset, useStore, type BoardView } from '@/state/store';
 import { Colours, CopyLog, DEBOUNCE, Log, SLEEP, VIEWS, download, importProfile, sleepName } from '@/ui/BoardPanel';
 import { Button } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
-import { EffectLight } from '@/ui/Preview';
+import { TinyEffect } from '@/ui/Preview';
 import { lightingOf } from '@/ui/selectors';
 import { usePartsOf } from './lamps';
 import { Steps } from './parts';
@@ -88,7 +88,7 @@ function Profiles() {
       <p className="note">{now ? `Saving to the keyboard updates ${now.name || 'this one'}.` : 'Lighting, keys, macros and settings under one name, to switch between from any screen.'}</p>
       {all.map((p, i) => {
         const on = p.id === draft.setup;
-        const art = <Art art={<EffectLight dots model={p.draft.model} lighting={lightingOf(p.draft)} seed={i + 80} />} parts={partsOf(p.draft)} />;
+        const art = <Art art={<TinyEffect model={p.draft.model} lighting={lightingOf(p.draft)} seed={i + 80} />} parts={partsOf(p.draft)} />;
         return (
           <OwnRow
             key={p.id}

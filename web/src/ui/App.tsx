@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { COLORWAYS } from '@/lib/colorways';
 import { MODELS } from '@/lib/models';
 import { slotSide } from '@/scene/board-scene';
-import { MODES, isPainting, useStore, type Mode } from '@/state/store';
+import { MODES, isDim, isPainting, useStore, type Mode } from '@/state/store';
 import { Board } from './Board';
 import { BoardPanel } from './BoardPanel';
 import { Coffee } from './Coffee';
@@ -31,14 +31,13 @@ const PANELS: Record<Mode, () => React.ReactNode> = {
 };
 
 export function App() {
-  const { mode, zone, colorway, room, matching, model, saving } = useStore();
+  const { mode, zone, colorway, matching, model, saving } = useStore();
   const painting = useStore(isPainting);
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1280, h: 560 });
   const narrow = useNarrow();
 
-  // Lighting reads best with the room lights off.
-  const dim = room === 'auto' ? mode === 'light' || matching !== null : room === 'dim';
+  const dim = useStore(isDim);
   const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
 
   const strip = mode === 'light' && !matching && !narrow && (zone === 'badge' || zone === 'edge') ? zone : null;

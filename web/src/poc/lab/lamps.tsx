@@ -8,7 +8,7 @@ import { paintsOf } from '@/lib/paints';
 import { SHOWS, ShowSim, showName } from '@/lib/shows';
 import { editConfig, lookOf, withLook, type Draft } from '@/state/draft';
 import { levelsOf, lookName, paintIn, shining, useStore, type Live } from '@/state/store';
-import { EffectLight, PaintLight, ShowLight, StripLight } from '@/ui/Preview';
+import { StripLight, TinyEffect, TinyPaint, TinyShow } from '@/ui/Preview';
 import { useScenes } from '@/ui/scenes';
 import { lightingOf } from '@/ui/selectors';
 import { toLevels, toScreen, useTone } from '@/ui/tone';
@@ -82,7 +82,7 @@ export function usePartsOf(): (d: Draft) => Part[] {
       { id: 'keys', name: 'Keys', now: d.config.effect ? lookName({ ...s, draft: d }) : 'Off', art: null },
       ...stripsOf(MODELS[d.model]).map((id): Part => {
         const strip = d.config.strip(id);
-        return { id, name: strips[id]!, now: strip.brightness ? STRIP_MODES[strip.mode].name : 'Off', art: <StripLight dots strip={strip} /> };
+        return { id, name: strips[id]!, now: strip.brightness ? STRIP_MODES[strip.mode].name : 'Off', art: <StripLight strip={strip} /> };
       }),
     ];
   };
@@ -120,7 +120,7 @@ export function useLamps(): Lamp[] {
     name: 'Keys',
     now: live ? showName(live.id) : effect ? lookName(s) : 'Off',
     lit: keysLit,
-    art: live ? <ShowLight dots model={draft.model} id={live.id} seed={7} /> : <EffectLight dots model={draft.model} lighting={lightingOf(draft)} seed={7} />,
+    art: live ? <TinyShow model={draft.model} id={live.id} seed={7} /> : <TinyEffect model={draft.model} lighting={lightingOf(draft)} seed={7} />,
     off: () => keysLit && toggleLight('keys'),
     groups: [
       {
@@ -134,7 +134,7 @@ export function useLamps(): Lamp[] {
             if (e.id !== useStore.getState().draft.config.effect) edit((d) => editConfig(d, (c) => (c.effect = e.id)));
           },
           sample: () => editConfig(draft, (c) => (c.effect = e.id)),
-          art: <EffectLight dots model={draft.model} lighting={lightingOf(draft, e.id)} seed={i + 1} />,
+          art: <TinyEffect model={draft.model} lighting={lightingOf(draft, e.id)} seed={i + 1} />,
         })),
       },
       {
@@ -145,7 +145,7 @@ export function useLamps(): Lamp[] {
           on: live?.id === id,
           pick: () => s.startShow(id),
           sample: () => ({ id, show: new ShowSim(model, id, () => useStore.getState().showSettings, 5) }),
-          art: <ShowLight dots model={draft.model} id={id} seed={i + 1} />,
+          art: <TinyShow model={draft.model} id={id} seed={i + 1} />,
           body: <LiveBody />,
         })),
       },
@@ -162,7 +162,7 @@ export function useLamps(): Lamp[] {
           on: !live && effect === EFFECT_PER_KEY && painted === id,
           pick: () => s.usePaint(id, colors),
           sample: () => ({ ...editConfig(draft, (c) => (c.effect = EFFECT_PER_KEY)), keyColors: colors }),
-          art: <PaintLight dots model={draft.model} colors={colors} />,
+          art: <TinyPaint model={draft.model} colors={colors} />,
           own: mine && id ? { name, rename: (n: string) => s.renamePaint(id, n), remove: () => s.deletePaint(id) } : undefined,
           body: <PaintBody />,
         })),
@@ -214,7 +214,7 @@ export function useLamps(): Lamp[] {
       name: model.strips[id]!,
       now: battery ? 'Battery' : lit ? mode.name : 'Off',
       lit: lit || battery,
-      art: <StripLight dots strip={strip} />,
+      art: <StripLight strip={strip} />,
       off: () => lit && toggleLight(id),
       groups: [
         {
@@ -231,11 +231,11 @@ export function useLamps(): Lamp[] {
                   change(as);
                 },
                 sample: () => editConfig(draft, (c) => c.setStrip(id, as)),
-                art: <StripLight dots strip={as} />,
+                art: <StripLight strip={as} />,
                 body: badge && s.gauge === 'left' ? <GaugeBody /> : undefined,
               };
             }),
-            ...(badge ? [{ id: 'gauge', name: 'Battery', on: battery, pick: () => s.set({ gauge: 'on' }), art: <StripLight dots strip={gaugeOf(s.device.battery)} />, body: <GaugeBody /> }] : []),
+            ...(badge ? [{ id: 'gauge', name: 'Battery', on: battery, pick: () => s.set({ gauge: 'on' }), art: <StripLight strip={gaugeOf(s.device.battery)} />, body: <GaugeBody /> }] : []),
           ],
         },
       ],
@@ -277,7 +277,7 @@ export function useLamps(): Lamp[] {
         },
         parts: partsOf(x.draft),
         sample: () => withLook(draft, x.draft),
-        art: <EffectLight dots model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
+        art: <TinyEffect model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
         own: mine
           ? {
               name: x.name,

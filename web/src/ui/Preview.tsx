@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import { COLORWAYS, fadeOf, toneIn, type Colorway } from '@/lib/colorways';
 import { EffectSim, GhostTyper, STRIP_LEDS, StripSim, effectInfo, stripMoves, type Lighting, type StripShow } from '@/lib/effects';
 import type { RGB } from '@/lib/hid/protocol';
 import type { Layout } from '@/lib/layout';
-import { MODELS, type ModelId } from '@/lib/models';
+import { MODELS, type Model, type ModelId } from '@/lib/models';
 import { ShowSim, type ShowId } from '@/lib/shows';
 import { lightOnScreen, type Tone } from '@/lib/tone';
 import type { Draft } from '@/state/draft';
+import { isDim, useStore } from '@/state/store';
+import { hexToRgb, mix, rgbToHex } from './color';
 import { useCalm } from './hooks';
 import { lightingOf } from './selectors';
 import { useTone } from './tone';
@@ -96,6 +99,8 @@ function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef(value);
   const begin = useRef(start);
+  const redraw = useRef<(() => void) | null>(null);
+  const wide = useRef(0);
   const calm = useCalm();
   // Without motion, redraw only when the settings change.
   const still = calm ? JSON.stringify(value) : null;
@@ -103,6 +108,10 @@ function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
   useEffect(() => {
     current.current = value;
     begin.current = start;
+    // Another size empties it.
+    const { width } = canvas.current!;
+    if (width !== wide.current) redraw.current?.();
+    wide.current = width;
     wake(running.get(canvas.current!));
   });
   useEffect(() => {
@@ -115,6 +124,7 @@ function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
     // The browser can lose what's on a canvas, and says when it can be drawn again.
     const el = canvas.current!;
     const again = () => player.draw(ctx, drawn);
+    redraw.current = again;
     el.addEventListener('contextrestored', again);
     const stop = calm ? null : animate(el, (dt) => {
       const now = current.current;
@@ -123,6 +133,7 @@ function useDrawing<T>(of: string | null, value: T, start: () => Player<T>) {
       return player.moves(now);
     });
     return () => {
+      redraw.current = null;
       stop?.();
       el.removeEventListener('contextrestored', again);
     };
@@ -152,7 +163,7 @@ function keyPlayer(model: ModelId, seed: number) {
 }
 
 /** Pictures of a few pixels are kept in ordinary memory: the graphics card takes longer to be asked than they take to fill. */
-const context = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: canvas.width <= COLS * DOT })!;
+const context = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: canvas.width <= COLS })!;
 
 /** What each cell of a small picture of the board shows: the key there, or the nearest. */
 const COLS = 19;
@@ -191,36 +202,129 @@ function glowCell(image: ImageData, i: number, tone: Tone, rgb: ArrayLike<number
   image.data[i * 4 + 3] = most * 255;
 }
 
-/** Pixels to a light, when each is drawn as a dot. */
-const DOT = 12;
-/** How much of each pixel around a light belongs to its dot, 0–255. */
-const ROUND = Uint8ClampedArray.from({ length: DOT * DOT }, (_, i) => {
-  const off = Math.hypot((i % DOT) + 0.5 - DOT / 2, Math.floor(i / DOT) + 0.5 - DOT / 2);
-  return (DOT * 0.35 + 0.5 - off) * 255;
-});
-const pictures = new Map<number, ImageData>();
-/**
- * Shows a small picture as it is, or as a dot for each of its pixels on a canvas
- * that has room for them. Nothing is kept on the graphics card, which can lose it.
- */
-function put(ctx: CanvasRenderingContext2D, image: ImageData) {
+/** Case around the keys of a tiny keyboard, in key units, and its size on the page. */
+const EDGE = 0.45;
+const TINY = { small: 112, large: 196 };
+/** Unlit keys step back this far into the night, so the lit ones stand out on light keyboards too. */
+const DUSK = 0.7;
+/** Whether the tiny keyboards in here are the large ones, as for something that's chosen. */
+export const Large = createContext(false);
+
+const bases = new WeakMap<Colorway, Map<Model, readonly RGB[]>>();
+/** What every key looks like with its light off. */
+function unlit(model: Model, colorway: Colorway): readonly RGB[] {
+  const known = bases.get(colorway) ?? new Map<Model, readonly RGB[]>();
+  bases.set(colorway, known);
+  const kept = known.get(model);
+  if (kept) return kept;
+  const rows = colorway.fade && fadeOf(colorway.fade, model);
+  const night = hexToRgb(colorway.dim.field)!;
+  const made = model.keys.map((k) => mix(hexToRgb(rows?.get(k.row) ?? colorway.caps[toneIn(colorway, k)].cap)!, night, DUSK));
+  known.set(model, made);
+  return made;
+}
+
+interface Look {
+  colorway: Colorway;
+  /** With the room dark, its case is too. */
+  dim: boolean;
+  tone: Tone;
+}
+function useLook(): Look {
+  return { colorway: COLORWAYS[useStore((s) => s.colorway)], dim: useStore(isDim), tone: useTone() };
+}
+
+/** The keyboard from straight above, in its own colours, with its keys lit. `light` is a key's levels, 0–1. */
+function drawTiny(ctx: CanvasRenderingContext2D, model: Model, { colorway, dim, tone }: Look, light: (key: number, into: Float32Array) => void) {
   const { width, height } = ctx.canvas;
-  if (width === image.width) return ctx.putImageData(image, 0, 0);
-  const picture = pictures.get(width) ?? new ImageData(width, height);
-  pictures.set(width, picture);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const from = (Math.floor(y / DOT) * image.width + Math.floor(x / DOT)) * 4;
-      const to = (y * width + x) * 4;
-      for (let c = 0; c < 3; c++) picture.data[to + c] = image.data[from + c];
-      picture.data[to + 3] = ROUND[(y % DOT) * DOT + (x % DOT)];
-    }
+  const u = width / (model.width + EDGE * 2);
+  const box = (x: number, y: number, w: number, h: number, round: number) => {
+    ctx.beginPath();
+    ctx.roundRect((x + EDGE) * u, (y + EDGE) * u, w * u, h * u, round * u);
+    ctx.fill();
+  };
+  ctx.clearRect(0, 0, width, height);
+  const shade = (hex: string) => (dim ? rgbToHex(mix(hexToRgb(hex)!, hexToRgb(colorway.dim.well)!, 0.86)) : hex);
+  // On a small one, round corners take long to draw and can't be seen.
+  const sharp = u < 14;
+  ctx.fillStyle = shade(colorway.case.bottom);
+  box(-EDGE, -EDGE, model.width + EDGE * 2, model.height + EDGE * 2, 0.55);
+  ctx.fillStyle = shade(colorway.case.top);
+  box(0.14 - EDGE, 0.14 - EDGE, model.width + EDGE * 2 - 0.28, model.height + EDGE * 2 - 0.28, 0.42);
+  const caps = unlit(model, colorway);
+  model.keys.forEach((k, i) => {
+    light(i, cell);
+    lightOnScreen(tone, cell, cell);
+    const off = 1 - Math.max(cell[0], cell[1], cell[2]);
+    const [r, g, b] = caps[i].map((v, c) => Math.round(v * off + cell[c] * 255));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    if (sharp) ctx.fillRect((k.x + 0.05 + EDGE) * u, (k.y + 0.05 + EDGE) * u, (k.w - 0.1) * u, (k.h - 0.1) * u);
+    else box(k.x + 0.05, k.y + 0.05, k.w - 0.1, k.h - 0.1, 0.2);
+  });
+  if (model.knob && colorway.knob) {
+    ctx.fillStyle = shade(colorway.knob.ring);
+    ctx.beginPath();
+    ctx.arc((model.knob.x + EDGE) * u, (model.knob.y + EDGE) * u, 0.5 * u, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.putImageData(picture, 0, 0);
+}
+
+/** The size of a tiny keyboard. It has twice the pixels, for sharp screens. */
+function useTiny(model: ModelId) {
+  const wide = useContext(Large) ? TINY.large : TINY.small;
+  const { width, height } = MODELS[model];
+  const tall = Math.round((wide * (height + EDGE * 2)) / (width + EDGE * 2));
+  return { className: 'tiny', width: wide * 2, height: tall * 2, style: { width: wide, height: tall }, 'aria-hidden': true } as const;
+}
+
+/** An effect on a tiny keyboard. */
+export function TinyEffect({ model, lighting, seed }: { model: ModelId; lighting: Lighting; seed: number }) {
+  const look = useLook();
+  const size = useTiny(model);
+  const canvas = useDrawing(model, { l: lighting, ...look }, () => {
+    const keys = keyPlayer(model, seed);
+    return {
+      step: ({ l, tone }, dt) => keys.step(l, tone, dt),
+      draw: (ctx, look) => drawTiny(ctx, MODELS[model], look, (i, into) => into.set(keys.rgb.subarray(i * 3, i * 3 + 3))),
+      moves: keys.moves,
+    };
+  });
+  return <canvas ref={canvas} {...size} />;
+}
+
+/** An animation from the computer on one. */
+export function TinyShow({ model, id, seed }: { model: ModelId; id: ShowId; seed: number }) {
+  const look = useLook();
+  const size = useTiny(model);
+  const canvas = useDrawing(`${model} ${id}`, look, () => {
+    const sim = new ShowSim(MODELS[model], id, () => PLAIN, seed);
+    return {
+      step: (_, dt) => (sim.step(dt), true),
+      draw: (ctx, look) => drawTiny(ctx, MODELS[model], look, (i, into) => into.set(sim.out.subarray(i * 3, i * 3 + 3))),
+      moves: () => true,
+    };
+  });
+  return <canvas ref={canvas} {...size} />;
+}
+
+/** Paint on one, as LED levels. */
+export function TinyPaint({ model, colors }: { model: ModelId; colors: ReadonlyMap<number, RGB> }) {
+  const look = useLook();
+  const size = useTiny(model);
+  const canvas = useDrawing(model, { colors, ...look }, () => ({
+    step: () => false,
+    draw: (ctx, { colors, ...look }) =>
+      drawTiny(ctx, MODELS[model], look, (i, into) => {
+        const levels = colors.get(MODELS[model].keys[i].index);
+        for (let c = 0; c < 3; c++) into[c] = (levels?.[c] ?? 0) / 255;
+      }),
+    moves: () => false,
+  }));
+  return <canvas ref={canvas} {...size} />;
 }
 
 /** An effect as a small blurred picture, to shine through letters or, with `glow`, around something. */
-export function EffectLight({ model, lighting, seed, glow, dots }: { model: ModelId; lighting: Lighting; seed: number; glow?: boolean; dots?: boolean }) {
+export function EffectLight({ model, lighting, seed, glow }: { model: ModelId; lighting: Lighting; seed: number; glow?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(model, { l: lighting, tone: useTone() }, () => {
     const keys = keyPlayer(model, seed);
@@ -229,17 +333,17 @@ export function EffectLight({ model, lighting, seed, glow, dots }: { model: Mode
       step: ({ l, tone }, dt) => keys.step(l, tone, dt),
       draw(ctx, { tone }) {
         cellsOf(MODELS[model]).forEach((key, i) => fill(image, i, tone, keys.rgb, key));
-        put(ctx, image);
+        ctx.putImageData(image, 0, 0);
       },
       moves: keys.moves,
     };
   });
-  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
 }
 
 /** The same for an animation from the computer. */
 const PLAIN = { brightness: 4, speed: 2, text: 'Hello' };
-export function ShowLight({ model, id, seed, glow, dots }: { model: ModelId; id: ShowId; seed: number; glow?: boolean; dots?: boolean }) {
+export function ShowLight({ model, id, seed, glow }: { model: ModelId; id: ShowId; seed: number; glow?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(`${model} ${id}`, { tone: useTone() }, () => {
     const sim = new ShowSim(MODELS[model], id, () => PLAIN, seed);
@@ -248,16 +352,16 @@ export function ShowLight({ model, id, seed, glow, dots }: { model: ModelId; id:
       step: (_, dt) => (sim.step(dt), true),
       draw(ctx, { tone }) {
         cellsOf(MODELS[model]).forEach((key, i) => fill(image, i, tone, sim.out, key));
-        put(ctx, image);
+        ctx.putImageData(image, 0, 0);
       },
       moves: () => true,
     };
   });
-  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
 }
 
 /** The same for paint, as LED levels. */
-export function PaintLight({ model, colors, dots }: { model: ModelId; colors: ReadonlyMap<number, RGB>; dots?: boolean }) {
+export function PaintLight({ model, colors }: { model: ModelId; colors: ReadonlyMap<number, RGB> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tone = useTone();
   useEffect(() => {
@@ -265,13 +369,13 @@ export function PaintLight({ model, colors, dots }: { model: ModelId; colors: Re
     const image = new ImageData(COLS, ROWS);
     const { keys } = MODELS[model];
     cellsOf(MODELS[model]).forEach((key, i) => fillCell(image, i, tone, (colors.get(keys[key].index) ?? [0, 0, 0]).map((c) => c / 255), 0));
-    put(ctx, image);
+    ctx.putImageData(image, 0, 0);
   }, [model, colors, tone]);
-  return <canvas ref={canvas} width={dots ? COLS * DOT : COLS} height={dots ? ROWS * DOT : ROWS} aria-hidden />;
+  return <canvas ref={canvas} width={COLS} height={ROWS} aria-hidden />;
 }
 
 /** The same for a strip. */
-export function StripLight({ strip, glow, dots }: { strip: StripShow; glow?: boolean; dots?: boolean }) {
+export function StripLight({ strip, glow }: { strip: StripShow; glow?: boolean }) {
   const fill = glow ? glowCell : fillCell;
   const canvas = useDrawing(null, { s: strip, tone: useTone() }, () => {
     const sim = new StripSim();
@@ -280,12 +384,12 @@ export function StripLight({ strip, glow, dots }: { strip: StripShow; glow?: boo
       step: ({ s }, dt) => (sim.step(dt, s), true),
       draw(ctx, { tone }) {
         for (let i = 0; i < STRIP_LEDS; i++) fill(image, i, tone, sim.out, i);
-        put(ctx, image);
+        ctx.putImageData(image, 0, 0);
       },
       moves: ({ s }) => stripMoves(s),
     };
   });
-  return <canvas ref={canvas} width={dots ? STRIP_LEDS * DOT : STRIP_LEDS} height={dots ? DOT : 1} aria-hidden />;
+  return <canvas ref={canvas} width={STRIP_LEDS} height={1} aria-hidden />;
 }
 
 const PIC_W = 288;

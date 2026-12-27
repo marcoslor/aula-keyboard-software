@@ -89,8 +89,10 @@
 }
 
 .dots { display: block; flex: none; }
-.dots canvas { display: block; width: 114px; height: 36px; }
-.dots canvas[height='12'] { width: 60px; height: 12px; }
+/* The keyboard in miniature. The chosen one is larger. */
+.tiny { display: block; border-radius: 4px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15), height 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+/* A light strip runs from one LED into the next, set in the dark like the real ones. */
+.dots canvas:not(.tiny), .side canvas, .badge canvas { display: block; box-sizing: content-box; width: 64px; height: 7px; border: 3px solid var(--night); border-radius: 7px; background: var(--night); }
 
 .steps { display: grid; grid-template-columns: 1fr auto; gap: 8px 6px; font-size: 14px; }
 .steps > div { position: relative; grid-column: 1 / -1; height: 28px; border-radius: 7px; background: color-mix(in oklab, var(--field) 50%, var(--well)); overflow: hidden; touch-action: none; cursor: ew-resize; }
@@ -111,24 +113,19 @@
 .list { position: relative; }
 .list section + section { padding-top: 44px; }
 .frame .lamp-name { margin: 0 14px 8px; font-size: 26px; font-weight: 850; font-stretch: 112%; line-height: 1.2; }
-.row:has(.scene-art) { min-height: 62px; }
-.scene-art { display: grid; grid-template-columns: 8px 114px 8px; gap: 4px 5px; align-items: center; }
+.row:has(.tiny) { min-height: 54px; }
+.row:has(.scene-art) { min-height: 70px; }
+.scene-art { display: grid; grid-template-columns: 10px auto 10px; gap: 4px; align-items: center; }
 .scene-art .dots { grid-column: 2; }
+.scene-art .side { position: relative; grid-area: 1 / 3; align-self: stretch; container-type: size; }
 .scene-art .side:first-child { grid-area: 1 / 1; }
-.scene-art .side { grid-area: 1 / 3; width: 8px; height: 36px; }
 /* Its first LED is at the front. */
-.scene-art .side canvas { width: 36px; height: 7.2px; translate: -14px 14.4px; rotate: -90deg; }
+.scene-art .side canvas { position: absolute; top: 50%; left: 50%; width: calc(78cqh - 4px); height: 4px; border-width: 2px; translate: -50% -50%; rotate: -90deg; }
 .scene-art .badge { grid-column: 2; justify-self: end; }
-.scene-art .badge canvas { width: 36px; height: 7.2px; }
-.scene-art canvas { display: block; }
+.scene-art .badge canvas { width: 40px; height: 4px; border-width: 2px; }
 .parts { display: grid; padding: 0 0 10px; }
 .parts button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; min-height: 34px; padding: 0 14px; font-size: 15px; }
 .parts button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-/* The word behind the keyboard. Its foot is a little under the board's back edge, however large that is. */
-.behind { position: absolute; container-type: size; pointer-events: none; transition: opacity 0.35s; }
-.behind:has(~ .board[data-close]) { opacity: 0; }
-.lab .readout { inset: auto 0 calc(50% + 14.2cqw); display: block; padding: 0; font-size: min(calc(100cqw / (var(--n) * 0.76)), calc((50cqh - 14.2cqw) * 1.1), 260px); }
-
 /* Close up, the board runs off the window, and the names get a blur behind them, as big as they are. */
 .lab .board { mask-image: none; }
 .frame { isolation: isolate; }
@@ -138,7 +135,8 @@
   opacity: 0; transition: opacity 0.55s cubic-bezier(0.3, 0, 0.2, 1);
   background: color-mix(in oklab, var(--field) 18%, transparent); backdrop-filter: blur(32px);
   mask-image: linear-gradient(90deg, #000 55%, rgb(0 0 0 / 0.72) 70%, rgb(0 0 0 / 0.24) 88%, transparent), linear-gradient(transparent, #000 60px calc(100% - 64px), transparent); mask-composite: intersect; }
-.board[data-close] ~ .frame > .veil { opacity: 1; }
+.board[data-close] ~ .frame > .veil:not(.veil-list), .veil-list[data-on] { opacity: 1; }
+.frame > .veil-list { left: auto; right: 0; top: 60px; bottom: 0; width: 470px; mask-image: linear-gradient(-90deg, #000 72%, transparent), linear-gradient(transparent, #000 70px); }
 /* Over lit keys, a dimmed name would be gone. */
 .frame :is(.sections, .lamps) button { transition: color 0.4s; }
 .board[data-close] ~ .frame { --soft: color-mix(in oklab, var(--ink) 82%, transparent); }
@@ -147,15 +145,11 @@
 .board[data-close] ~ .frame .sections [aria-pressed='true'] { text-shadow: inherit; }
 /* With the names over and under the keyboard, there's a blur for each. */
 @media (max-width: 1240px), (max-aspect-ratio: 1/1) {
+  .frame > .veil-list { display: none; }
   .frame > .veil { inset: 0 0 auto; width: auto; height: 150px; mask-image: linear-gradient(#000 90px, transparent); mask-composite: add; }
   .lamps { border-radius: 12px; transition: background-color 0.55s; }
   .board[data-close] ~ .frame .lamps { background: color-mix(in oklab, var(--field) 30%, transparent); backdrop-filter: blur(24px); }
 }
-
-/* Lights only look like lights in the dark. In a bright room each has a dark socket, in the colour this room has at night. */
-.lab[data-dim='false'] :is(.dots, .side, .badge) canvas { --pitch: 6px; background: radial-gradient(circle closest-side, var(--night) 92%, transparent 100%) 0 0 / var(--pitch) var(--pitch); }
-.lab[data-dim='false'] .dots canvas[height='12'] { --pitch: 12px; }
-.lab[data-dim='false'] .scene-art :is(.side, .badge) canvas { --pitch: 7.2px; }
 
 /* ── What people made, and making more ── */
 .frame .add { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
@@ -163,7 +157,10 @@
 .lamps .add { gap: 8px; font-size: 15px; color: var(--soft); }
 .lamps .add:hover { color: var(--ink); }
 .lab .own-row > .row { padding-right: 46px; }
-.lab .entry .row:has(.scene-art) { min-height: 66px; }
+.lab .entry .row:has(.scene-art) { min-height: 70px; }
+.lab .entry[data-on] .row:has(.tiny) { min-height: 96px; }
+.lab .entry[data-on] .row:has(.scene-art) { min-height: 112px; }
+.entry[data-on] .row:has(.tiny) > span:first-child { white-space: normal; overflow-wrap: anywhere; line-height: 1.12; }
 .lab .entry[data-on] .own-row .row { font-size: 21px; }
 .lab .row > .scene-art, .lab .row > .dots { margin-left: 12px; flex: none; }
 .entries > .own-row { border-radius: 14px; }
@@ -276,3 +273,12 @@
 .kinds button:hover { color: var(--ink); }
 .kinds button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 @media (max-width: 760px) { .lamps[aria-label="Lights"] > .add { display: none; } }
+
+/* ── Typefaces being tried ─────────────────────────────────────────── */
+.faces { position: absolute; z-index: 5; bottom: 18px; left: 28px; display: flex; align-items: center; height: 40px; border-radius: 10px; background: var(--ink); color: var(--field); font: 700 14px var(--font-archivo); font-variation-settings: normal; font-size-adjust: none; }
+.faces span { min-width: 178px; text-align: center; }
+.faces button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: inherit; }
+.faces button:last-child { rotate: 180deg; }
+body[data-names='own'] :is(.sections button, .list .row, .lamp-name, .now strong, .kinds button, .welcome h2) { font-family: var(--names); font-size-adjust: var(--names-adjust, none); }
+body[data-names='own'] .row small { font-family: var(--font-archivo); font-size-adjust: none; }
+body[data-narrow='yes'] .lab :is(button, strong, small, span) { font-stretch: 75%; }

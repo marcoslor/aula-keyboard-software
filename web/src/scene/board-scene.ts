@@ -42,6 +42,10 @@ const AXES = ['yaw', 'pitch', 'x', 'z', 'near', 'aside', 'drop'] as const;
 const STILL = { aside: 0, drop: 0 };
 /** How far to either side of a strip counts as near it, in keys. */
 const NEARBY = 4;
+/** With no more than this to the right of a strip, all of that is in view, clear of what's beside the board. */
+const BESIDE = 8;
+/** Whether more is to the right of its strip than fits up close. */
+export const runsOn = ({ slot, badge, width }: Model): boolean => !badge && !!slot && width - slot.x >= BESIDE;
 /** How far the board may turn its side to show the lights in it. */
 const SIDEWAYS = [0.95, 1.02, 1.08, 1.15, 1.22, 1.3];
 
@@ -561,7 +565,7 @@ export class BoardScene {
     if (!w || roomW < 60 || roomH < 60) return base;
     const { x0, x1, z0, z1 } = stance.foot;
     const sides = id === 'edge' && hasBars(body.model);
-    const [from, to] = sides ? [x0, x1] : [Math.max(x0, at.x - NEARBY), Math.min(x1, at.x + NEARBY)];
+    const [from, to] = sides ? [x0, x1] : [Math.max(x0, at.x - NEARBY), x1 - at.x < BESIDE ? x1 : at.x + NEARBY];
     const focal = (h - UNDER) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const middle = new THREE.Vector3(pose.x, 0, pose.z).add(MIDDLE);
     const c = new THREE.Vector3();

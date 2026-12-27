@@ -2,7 +2,9 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { COLORWAYS } from '@/lib/colorways';
-import { useStore } from '@/state/store';
+import { MODELS } from '@/lib/models';
+import { runsOn } from '@/scene/board-scene';
+import { isDim, useStore } from '@/state/store';
 import { Board } from '@/ui/Board';
 import { hexToRgb, mix, rgbToHex } from '@/ui/color';
 import { Coffee } from '@/ui/Coffee';
@@ -11,10 +13,10 @@ import { KeyboardMenu } from '@/ui/KeyboardMenu';
 import { Mini } from '@/ui/Mini';
 import { RemovedNote } from '@/ui/Owned';
 import { ProfileMenu } from '@/ui/ProfileMenu';
-import { Readout } from '@/ui/Readout';
 import { SaveBar } from '@/ui/SaveBar';
 import { useSession } from '@/ui/session';
 import { fadeAcross, fadeDown, fadeUp } from './dither';
+import { Faces } from './Faces';
 import { List } from './List';
 import { Room, type Box } from './Room';
 
@@ -54,7 +56,9 @@ function shades({ field, well, ghost, ink }: Record<'field' | 'well' | 'ghost' |
 const MASKS = { '--fade-down': fadeDown, '--fade-up': fadeUp, '--fade-across': fadeAcross };
 
 export function Lab() {
-  const { mode, colorway, room, matching, saving } = useStore();
+  const { mode, zone, model, colorway, saving } = useStore();
+  // Zoomed in on a strip at the left, the rest of the board goes on behind the list.
+  const over = mode === 'light' && (zone === 'badge' || zone === 'edge') && runsOn(MODELS[model]);
   const stage = useRef<HTMLElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLDivElement>(null);
@@ -92,7 +96,7 @@ export function Lab() {
     };
   }, [saving]);
 
-  const dim = room === 'auto' ? mode === 'light' || matching !== null : room === 'dim';
+  const dim = useStore(isDim);
   const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
   useEffect(() => document.documentElement.style.setProperty('--page', look.field), [look]);
   const { mod } = COLORWAYS[colorway].caps;
@@ -103,16 +107,11 @@ export function Lab() {
     <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': COLORWAYS[colorway].dim.field } as CSSProperties}>
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
-        {/* What's in hand, as wide as the keyboard and standing behind its back edge. */}
-        {!tall && (
-          <div className="behind" style={{ left: box.left, right: box.right, top: box.top, bottom: box.bottom }}>
-            <Readout always />
-          </div>
-        )}
         <Board dim={dim} insets={box} free={close} />
         <h1 className="sr-only">AULA keyboard software</h1>
         <div className="frame" inert={saving}>
           <div className="veil" />
+          <div className="veil veil-list" data-on={over || undefined} />
           <div className="slot" ref={slot} />
           <div className="free" ref={free} />
           <List colors={raised} stage={stage} />
@@ -127,6 +126,7 @@ export function Lab() {
           <SaveBar />
         </div>
         <Coffee />
+        <Faces />
         <Mini />
       </main>
     </div>
