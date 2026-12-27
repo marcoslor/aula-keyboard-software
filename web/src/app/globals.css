@@ -489,11 +489,33 @@ button:disabled {
   width: 30px;
 }
 
+.keyboard-menu.board-menu {
+  width: min(640px, 100vw - 2 * var(--gutter));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+}
+
 /* Every keyboard at the same scale, so the difference in size shows. */
-.models {
+.models,
+.colorways {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
+}
+
+.keyboard-menu .colorways button {
+  height: auto;
+  padding: 8px;
+  border-radius: 10px;
+}
+
+.colorways .board-shape {
+  width: 100%;
+  transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.colorways button:active .board-shape {
+  scale: 0.94;
 }
 
 .keyboard-menu .models button {
@@ -2541,6 +2563,11 @@ button:disabled {
 
   .keyboard-menu {
     inset: 56px auto auto var(--gutter);
+  }
+
+  .models,
+  .colorways {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .keyboard-menu.profile-menu,

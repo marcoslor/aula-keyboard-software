@@ -107,6 +107,8 @@ export const FN2 = 0x0d010000;
 export const CODE_BATTERY = 0x0700000c;
 /** The same on the keyboards without a gauge strip: the number row lights up instead. */
 const CODE_BATTERY_ROW = 0x07000011;
+/** On the F65, beside the wireless ones. Inferred from its place and number: the connection setting is 0 on a cable. */
+const USB = 0x07000000;
 /** Next badge strip mode. From the gauge it goes back to the mode before. */
 export const CODE_BADGE_MODE = 0x08000002;
 
@@ -211,6 +213,7 @@ export const ACTION_GROUPS: readonly ActionGroup[] = [
     name: 'Keyboard',
     actions: [
       a(0x07000008, 'Connect to 2.4 GHz', '2.4G'),
+      a(USB, 'Use the cable', 'USB'),
       a(0x07000005, 'Connect to Bluetooth 1', 'BT 1'),
       a(0x07000006, 'Connect to Bluetooth 2', 'BT 2'),
       a(0x07000007, 'Connect to Bluetooth 3', 'BT 3'),

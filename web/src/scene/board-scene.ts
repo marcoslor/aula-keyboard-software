@@ -7,7 +7,7 @@ import { GhostTyper, STRIP_LEDS, StripSim, effectInfo, stripMoves, type Lighting
 import type { StripId } from '@/lib/hid/protocol';
 import { MODELS, stripsOf, type Model, type ModelId } from '@/lib/models';
 import { light, lightOnScreen, type Tone } from '@/lib/tone';
-import { Body, SLOTS, type Pose, type Rect } from './body';
+import { Body, SLOTS, hasBars, type Pose, type Rect } from './body';
 import { HOP, MOVE, REPRINT, SWAP, capAt, capGone, closed, coming, fading, going, mix, reshaped, rising, type CapAt, type Plan } from './flight';
 import { PLATE_Y, capHeight } from './geometry';
 import { BADGE, badgeCanvas, legendCanvas, paintBadge, paintFronts, paintLegends, pxOf, type CapLabel } from './legends';
@@ -104,7 +104,7 @@ const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.9);
 const STRIPS_WAIT = { alone: 30, along: 70 };
 const ON_TOP = 0.003;
 /** As much of the desk as the widest keyboard throws its shadow on. */
-const DESK = { w: 26, h: 13 };
+const DESK = { w: 29, h: 13 };
 
 /** The caps of one keyboard, each at its own place. A few of these take turns, as some can still be leaving when the next arrive. */
 class Caps {
@@ -172,7 +172,7 @@ class Caps {
 
 /** A cap at rest in its place. */
 const rest = ({ felt }: Body, slot: number): CapAt => ({ x: felt[slot].position.x, z: felt[slot].position.z, y: CAP_Y, wide: 1, tall: 1, size: 1 });
-const across = (x: number) => Math.min(1, Math.max(0, x / 19 + 0.5));
+const across = (x: number) => Math.min(1, Math.max(0, x / 22 + 0.5));
 
 /** A colourway, as what the scene is made of. */
 interface Dress {
@@ -368,7 +368,7 @@ export class BoardScene {
     this.key.shadow.radius = 1.5;
     this.key.shadow.bias = -0.0012;
     this.key.shadow.normalBias = 0.05;
-    Object.assign(this.key.shadow.camera, { left: -11, right: 11, top: 7, bottom: -7, near: 1, far: 50 });
+    Object.assign(this.key.shadow.camera, { left: -12.5, right: 12.5, top: 7, bottom: -7, near: 1, far: 50 });
     this.key.position.set(-7, 15, -6);
 
     this.plate.receiveShadow = true;
@@ -532,11 +532,12 @@ export class BoardScene {
     this.seen = body;
     this.scene.add(body.group);
     this.desk.add(body.pools);
-    const { model, shape, glow, bounce } = body;
+    const { model, shape, bar, glow, bounce } = body;
     const u = this.uniforms;
     u.uHalf.value.set(model.width / 2, model.height / 2);
     u.uCase.value.set(shape.x1 - model.width / 2, shape.z1 - model.height / 2);
-    u.uBars.value = model.slot ? 0 : 1;
+    u.uBars.value = hasBars(model) ? 1 : 0;
+    u.uBarAt.value.set(bar.back - model.height / 2, bar.front - bar.back, bar.at - bar.h / 2 + (bar.slope * model.height) / 2, bar.slope);
     u.uGlow.value = glow.texture;
     u.uGlowAt.value = glow.rect;
     u.uBounce.value = this.materials.pool.uniforms.uBounce.value = bounce.texture;
@@ -775,7 +776,7 @@ export class BoardScene {
   /** What a set of legends has to be painted again for. */
   private wording(): string {
     const { labels, editing, colorway, model } = this.state!;
-    return JSON.stringify([model.id, colorway.id, this.font, colorway.frontPrint && editing, labels?.size ? [...labels] : []]);
+    return JSON.stringify([model.id, colorway.id, this.font, (colorway.frontPrint || colorway.clearTops) && editing, labels?.size ? [...labels] : []]);
   }
 
   private print(set: number): void {
@@ -786,7 +787,8 @@ export class BoardScene {
     this.printed[set] = wording;
     this.uniforms.uPx.value.setComponent(set, pxOf(model));
     this.uniforms.uPrint.value.setComponent(set, colorway.frontPrint ? 1 : 0);
-    paintLegends(this.tops[set].image, model, colorway, this.font, labels);
+    this.uniforms.uClear.value.setComponent(set, colorway.clearTops && !editing ? 1 : 0);
+    paintLegends(this.tops[set].image, model, colorway, this.font, labels, editing);
     this.tops[set].needsUpdate = true;
     if (!colorway.frontPrint) return;
     paintFronts(this.fronts[set].image, model, this.font, labels, editing);
@@ -888,7 +890,7 @@ export class BoardScene {
       const { sim, data, texture } = this.strips[id];
       const rgb = sim.step(this.calm ? dt * 0.3 : dt, strips[id], lighting);
       // An unlit strip is a piece of plastic: grey in the badge or its slot, smoked in the sides.
-      const flat = id === 'badge' || !!model.slot;
+      const flat = id === 'badge' || !hasBars(model);
       if (flat) OFF.copy(this.worn.colors.bar);
       else OFF.set(SMOKE);
       const lights = flat ? 1 : 0.35 + 0.65 * (1 - this.room);
@@ -1106,10 +1108,16 @@ export class BoardScene {
     const at = new THREE.Vector3();
     const { ray } = this.raycaster;
     const { places, shape, model, meshes } = this.body;
-    const near = places.badge.at;
-    const reach = model.slot ? { x: 0.3, z: model.slot.h / 2 + 0.15 } : { x: BADGE.w / 2, z: 0.32 };
-    if (ray.intersectPlane(TOP, at) && Math.abs(at.x - near.x) < reach.x && Math.abs(at.z - near.z) < reach.z) return model.slot ? stripsOf(model)[0] : 'badge';
-    if (model.slot) return null;
+    const [flat, reach] = model.slot
+      ? [stripsOf(model)[0], { x: 0.3, z: model.slot.h / 2 + 0.15 }]
+      : model.badge
+        ? (['badge', { x: BADGE.w / 2, z: 0.32 }] as const)
+        : [null, { x: 0, z: 0 }];
+    if (flat) {
+      const near = places[flat].at;
+      if (ray.intersectPlane(TOP, at) && Math.abs(at.x - near.x) < reach.x && Math.abs(at.z - near.z) < reach.z) return flat;
+    }
+    if (!hasBars(model)) return null;
     // Most of the way it's plain that nothing out there is hit, whatever the height.
     const side = shape.x1 - model.width / 2;
     const out = (y: number) => Math.abs(ray.origin.x + (ray.direction.x * (y - ray.origin.y)) / ray.direction.y);

@@ -1,6 +1,6 @@
 /** Paints every keycap's colour and legend into one texture laid over the board. */
 
-import type { Colorway } from '@/lib/colorways';
+import { fadeOf, toneIn, type Colorway } from '@/lib/colorways';
 import type { Icon, Key, Layout } from '@/lib/layout';
 import type { Model } from '@/lib/models';
 
@@ -35,11 +35,12 @@ export function paintLegends(
   model: Model,
   colorway: Colorway,
   font: string,
-  labels?: ReadonlyMap<number, CapLabel> | null,
+  labels: ReadonlyMap<number, CapLabel> | null,
+  editing: boolean,
 ): void {
   const ctx = canvas.getContext('2d')!;
   const px = pxOf(model);
-  const print = model.slot ? printedMiddle : printed;
+  const print = model.case === 'tray' ? printedMiddle : printed;
   const { fade, frontPrint } = colorway;
   let shade: CanvasGradient | null = null;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -47,12 +48,12 @@ export function paintLegends(
   if (fade) {
     shade = ctx.createLinearGradient(0, 0, 0, model.height * px);
     // A colour for the middle of each row, blended in between.
-    fade.forEach((c, row) => shade!.addColorStop((model.keys.find((k) => k.row === row)!.y + 0.5) / model.height, c));
+    fadeOf(fade, model).forEach((c, row) => shade!.addColorStop((model.keys.find((k) => k.row === row)!.y + 0.5) / model.height, c));
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   for (const key of model.keys) {
-    const { cap, legend } = colorway.caps[key.tone];
+    const { cap, legend } = colorway.caps[toneIn(colorway, key)];
     ctx.save();
     ctx.setTransform(px, 0, 0, px, key.x * px, key.y * px);
     if (!shade) {
@@ -77,11 +78,18 @@ export function paintLegends(
     }
     if (key.code === 'KeyF' || key.code === 'KeyJ') homingBar(ctx);
     ctx.restore();
+    if (!colorway.clearTops || editing) continue;
+    // Clear letters are holes in the picture, and the light behind them does the rest.
+    ctx.save();
+    ctx.setTransform(px, 0, 0, px, key.x * px, key.y * px);
+    ctx.globalCompositeOperation = 'destination-out';
+    print(ctx, key, font);
+    ctx.restore();
   }
 }
 
 const ARROWS: Partial<Record<Icon, string>> = { up: '↑', down: '↓', left: '←', right: '→', backspace: '←' };
-const SHORT: Record<string, string> = { CapsLock: 'Caps', ContextMenu: '☰' };
+const SHORT: Record<string, string> = { 'Caps Lock': 'Caps', Super: '☰' };
 
 /** The printed colour, unless it's too close to the cap to read a new label in. */
 function legible(cap: string, legend: string): string {
@@ -93,18 +101,18 @@ function legible(cap: string, legend: string): string {
   return light(cap) > 0.5 ? '#0d2036' : '#fff';
 }
 
-/** The F99's are in capitals, and shorter. */
-const FRONT_F99: Record<string, string> = {
+/** All but the F87's are in capitals, and shorter. */
+const FRONT_TRAY: Record<string, string> = {
   Delete: 'DEL', Home: 'HM', PageUp: 'PU', PageDown: 'PD', NumLock: 'NUM', Backspace: '←', Enter: '↵', NumpadEnter: '↵', Space: '—',
   ArrowUp: '▲', ArrowDown: '▼', ArrowLeft: '◀', ArrowRight: '▶', NumpadDivide: '/', NumpadMultiply: '*', NumpadSubtract: '-',
 };
 
 /** What front-printed caps say, on one line. */
 function frontLegend(key: Key, model: Model): string {
-  if (model.id === 'f99') return FRONT_F99[key.code] ?? (SHORT[key.code] ?? (key.upper ? `${key.legend} ${key.upper}` : key.legend)).toUpperCase();
+  if (model.case === 'tray') return FRONT_TRAY[key.code] ?? (SHORT[key.legend] ?? (key.upper ? `${key.legend} ${key.upper}` : key.legend)).toUpperCase();
   const arrow = key.icon && ARROWS[key.icon];
   if (arrow) return arrow;
-  return SHORT[key.code] ?? (key.upper ? `${key.legend} ${key.upper}` : key.legend);
+  return SHORT[key.legend] ?? (key.upper ? `${key.legend} ${key.upper}` : key.legend);
 }
 
 /** How much taller a cell of the front texture is than the face it covers. */
@@ -212,7 +220,7 @@ function printed(ctx: CanvasRenderingContext2D, key: Key, font: string) {
   text(ctx, legend, LEFT, TOP + 0.03, size, font);
 }
 
-/** The F75's and F99's: words in the middle of the cap, in letters of normal width. */
+/** All but the F87's: words in the middle of the cap, in letters of normal width. */
 function printedMiddle(ctx: CanvasRenderingContext2D, key: Key, font: string) {
   const { icon, legend, upper, minor, w } = key;
   const left = 0.17;

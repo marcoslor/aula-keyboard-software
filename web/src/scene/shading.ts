@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { BAR, PLATE_Y } from './geometry';
+import { PLATE_Y } from './geometry';
 import { SHEET } from './legends';
 
 /** Keys rest down inside the opening, so only a hairline shows around them. */
@@ -21,6 +21,8 @@ export const boardUniforms = () => ({
   uDesk: { value: new THREE.Vector2(-1.3, 0) },
   /** Whether there are light bars in the sides. */
   uBars: { value: 0 },
+  /** From the middle of the board: where they start, how long they are, and their height at a depth. */
+  uBarAt: { value: new THREE.Vector4(-3, 5, -0.8, 0) },
   uGlow: { value: null as THREE.Texture | null },
   uGlowAt: { value: new THREE.Vector4(0, 0, 1, 1) },
   uBounce: { value: null as THREE.Texture | null },
@@ -44,6 +46,8 @@ export const boardUniforms = () => ({
   uFront1: { value: null as THREE.Texture | null },
   uPx: { value: new THREE.Vector2(224, 224) },
   uPrint: { value: new THREE.Vector2(0, 0) },
+  /** Whether the letters on the tops are clear. They are cut out of the picture. */
+  uClear: { value: new THREE.Vector2(0, 0) },
 });
 export type BoardUniforms = ReturnType<typeof boardUniforms>;
 
@@ -113,7 +117,7 @@ const LIGHT: Record<Kind, string> = {
     if (uBars > 0.5) {
       // And the light bar shines on the plastic around it.
       float along = alongBar(vAt.z);
-      float off = abs(vAt.y + 0.68 + 0.0514 * (uCase.y - vAt.z));
+      float off = abs(vAt.y - uBarAt.z - uBarAt.w * vAt.z);
       vec4 bar = textureLod(uEdge, vec2(along, 0.5), 0.0);
       float near = smoothstep(uCase.x - 0.35, uCase.x - 0.12, abs(vAt.x))
         * smoothstep(-0.06, 0.04, along) * smoothstep(1.06, 0.96, along) * exp(-off * 6.0);
@@ -135,6 +139,8 @@ const LIGHT: Record<Kind, string> = {
     totalEmissiveRadiance += mix(around, vec3(max(around.r, max(around.g, around.b))), 0.18) * uGain * foot * 0.9;
     diffuseColor.rgb *= 1.0 - 0.8 * uTint * max(own.r, max(own.g, own.b));
     totalEmissiveRadiance += own * uTint * (0.35 + 0.65 * up) * mix(vec3(1.0), diffuseColor.rgb, 0.25);
+    // Clear letters are lit from right under them.
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, own * (1.3 + 0.6 * uGain), cut);
     float fronts = mix(uPrint.x, uPrint.y, uSet);
     if (fronts > 0.0) {
       float face = 1.0 - vInfo.y / 0.9;
@@ -174,7 +180,10 @@ const SHADE: Partial<Record<Kind, string>> = {
 
 const PAINT: Partial<Record<Kind, string>> = {
   cap: `vec4 key = texelFetch(uKeys, ivec2(int(vInfo.x + 0.5), 0), 0);
-    diffuseColor *= legend(uTop0, uTop1, vTop0, vTop1, vec2(1.0));`,
+    diffuseColor *= legend(uTop0, uTop1, vTop0, vTop1, vec2(1.0));
+    float cut = (1.0 - diffuseColor.a) * mix(uClear.x, uClear.y, uSet) * step(0.85, vInfo.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), cut);
+    diffuseColor.a = 1.0;`,
   case: 'if (uMorph >= 0.0) diffuseColor.rgb = vPaint;',
   base: 'if (uMorph >= 0.0) diffuseColor.rgb = vPaint;',
 };
@@ -203,14 +212,14 @@ export function lit(material: THREE.MeshStandardMaterial, kind: Kind, uniforms: 
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D uGlow; uniform sampler2D uBounce; uniform sampler2D uEdge; uniform vec4 uGlowAt; uniform vec4 uBounceAt;
+        uniform sampler2D uGlow; uniform sampler2D uBounce; uniform sampler2D uEdge; uniform vec4 uGlowAt; uniform vec4 uBounceAt; uniform vec4 uBarAt;
         uniform vec2 uHalf; uniform vec2 uCase; uniform vec2 uDesk; uniform float uBars; uniform float uLeak; uniform float uGain; uniform float uLid; uniform float uMorph;
         varying vec3 vAt;
         vec2 onGlow(vec3 at) {
           return (at.xz - uGlowAt.xy) / uGlowAt.zw;
         }
         float alongBar(float z) {
-          return (z + uHalf.y - ${BAR.back.toFixed(3)}) / ${(BAR.front - BAR.back).toFixed(3)};
+          return (z - uBarAt.x) / uBarAt.y;
         }
         // The light bars shine inward too, onto the plate at both ends of the board.
         vec3 fromSides(vec3 at) {
@@ -225,7 +234,7 @@ export function lit(material: THREE.MeshStandardMaterial, kind: Kind, uniforms: 
         ${
           kind === 'cap'
             ? `uniform sampler2D uKeys; uniform sampler2D uLeds; uniform sampler2D uTop0; uniform sampler2D uTop1; uniform sampler2D uFront0; uniform sampler2D uFront1;
-        uniform vec2 uPx; uniform vec2 uPrint; uniform vec3 uMark; uniform float uSet; uniform float uTrans; uniform float uTint; uniform float uIdle; uniform float uInk;
+        uniform vec2 uPx; uniform vec2 uPrint; uniform vec2 uClear; uniform vec3 uMark; uniform float uSet; uniform float uTrans; uniform float uTint; uniform float uIdle; uniform float uInk;
         varying vec3 vInfo; varying vec2 vTop0; varying vec2 vTop1; varying vec2 vBack; varying float vFacing;
         // The set of legends in use. Only reads both while one fades into the other.
         vec4 legend(sampler2D a, sampler2D b, vec2 atA, vec2 atB, vec2 share) {

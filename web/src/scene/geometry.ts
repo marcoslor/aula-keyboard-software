@@ -318,7 +318,61 @@ const WELLS: Record<Model['id'], Point[][]> = (() => {
       [15.45 - m, 5.35 + m],
     ],
   ];
-  return { f87pro: f87, f87, f75, f99 };
+  const f99pro: Point[][] = [
+    box(0, 0, 1, 1),
+    box(2, 0, 6, 1),
+    box(6.5, 0, 10.5, 1),
+    box(11, 0, 15, 1),
+    box(15.18, 0, 16.18, 1),
+    box(16.37, 0, 18.37, 1),
+    [
+      [-m, 1.24 - m],
+      [15 + m, 1.24 - m],
+      [15 + m, 5.24 - m],
+      [16 + m, 5.24 - m],
+      [16 + m, 6.24 + m],
+      [13 - m, 6.24 + m],
+      [13 - m, 5.24 + m],
+      [12.5 + m, 5.24 + m],
+      [12.5 + m, 6.24 + m],
+      [-m, 6.24 + m],
+    ],
+    box(15.18, 1.24, 16.18, 4.24),
+    box(16.37, 1.24, 20.37, 6.24),
+  ];
+  const f108: Point[][] = [
+    box(0, 0, 1, 1),
+    box(1.95, 0, 5.95, 1),
+    box(6.47, 0, 10.47, 1),
+    box(10.99, 0, 14.99, 1),
+    box(15.15, 0, 18.15, 1),
+    box(18.32, 0, 22.32, 1),
+    box(0, 1.2, 15, 6.2),
+    box(15.15, 1.2, 18.15, 3.2),
+    [
+      [16.15 - m, 4.2 - m],
+      [17.15 + m, 4.2 - m],
+      [17.15 + m, 5.2 - m],
+      [18.15 + m, 5.2 - m],
+      [18.15 + m, 6.2 + m],
+      [15.15 - m, 6.2 + m],
+      [15.15 - m, 5.2 - m],
+      [16.15 - m, 5.2 - m],
+    ],
+    box(18.32, 1.2, 22.32, 6.2),
+  ];
+  const tongue: Point[] = [
+    [16 + m, 5 + m],
+    [13 - m, 5 + m],
+    [13 - m, 4 + m],
+    [12.5 + m, 4 + m],
+    [12.5 + m, 5 + m],
+    [-m, 5 + m],
+  ];
+  const f65: Point[][] = [[[-m, -m], [16 + m, -m], ...tongue]];
+  // The knob stands where Delete is on the F65.
+  const f65pro: Point[][] = [[[-m, -m], [15 + m, -m], [15 + m, 1 - m], [16 + m, 1 - m], ...tongue]];
+  return { f87pro: f87, f87, f75, f99, f99pro, f108, f65, f65pro };
 })();
 
 const WELL_CORNER = 0.07;
@@ -457,11 +511,11 @@ export const OUTLINE = 4 * 15 + 2 * 89 + 2 * 39;
 const round = (n: number): Point[] => Array.from({ length: n + 1 }, (_, i) => [1 - Math.sin((i / n) * (Math.PI / 2)), 1 - Math.cos((i / n) * (Math.PI / 2))]);
 
 export function caseOf(model: Model): CaseShape {
-  return model.slot ? trayCase(model) : f87Case(model);
+  return model.case === 'tray' ? trayCase(model) : f87Case(model);
 }
 
 /**
- * The F75 and F99, measured from photos: a plain tray, thicker at the back, with
+ * All but the F87's, measured from photos: a plain tray, thicker at the back, with
  * a rounded rim, and a frame around the keys standing a little proud of it.
  */
 function trayCase(model: Model): CaseShape {
@@ -563,16 +617,31 @@ function f87Case(model: Model): CaseShape {
   };
 }
 
-/** The light bar in each side: a slot just under the shell, cut off by the step in it. */
-export const BAR = { front: F87_FRONT - 0.51, back: F87_FRONT - 5.3, h: 0.13, gap: 0.015 };
+/** Where the light bar in each side is: from the back to the front, and how far its top edge is down at a depth. */
+export interface Bar {
+  back: number;
+  front: number;
+  h: number;
+  /** `at` + `slope` × depth. */
+  at: number;
+  slope: number;
+  /** How far in from the outside of the case. */
+  inset: number;
+}
+
+/** On the F87 a slot just under the shell, cut off by the step in it. On a tray a thin line low in the wall. */
+export function barOf(model: Model, shape: CaseShape): Bar {
+  if (model.case === 'wedge') return { back: F87_FRONT - 5.3, front: F87_FRONT - 0.51, h: 0.13, at: -(0.6 + F87_FRONT * 0.0514) - 0.015, slope: 0.0514, inset: BASE_INSET - 0.004 };
+  // A little steeper than the desk, as the wall is taller at the back.
+  const { slope } = shape.desk;
+  return { back: shape.z0 + 0.75, front: shape.z1 - 0.75, h: 0.055, at: -(0.74 + shape.z1 * slope), slope: slope - 0.012, inset: -0.004 };
+}
 
 /** `side` is -1 or 1. The texture runs from the back to the front. */
-export function lightBarGeometry(shape: CaseShape, side: number): THREE.BufferGeometry {
-  const x = (side < 0 ? shape.x0 : shape.x1) - side * (BASE_INSET - 0.004);
-  // Straight along its length: the step hides the end.
-  const top = (z: number) => -(0.6 + fromFront(z) * 0.0514) - BAR.gap;
-  const p = ([z, down]: Point) => [x, top(z) - down * BAR.h, z];
-  const { front, back } = BAR;
+export function lightBarGeometry(shape: CaseShape, bar: Bar, side: number): THREE.BufferGeometry {
+  const x = (side < 0 ? shape.x0 : shape.x1) - side * bar.inset;
+  const p = ([z, down]: Point) => [x, bar.at + bar.slope * z - down * bar.h, z];
+  const { front, back } = bar;
   const position = [[back, 0], [back, 1], [front, 1], [front, 0]].flatMap((c) => p(c as Point));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -598,7 +667,7 @@ export function badgeGeometry(w: number, h: number): THREE.BufferGeometry {
   return g;
 }
 
-// ── The F75's knob ──────────────────────────────────────────────────────────
+// ── The knob ──────────────────────────────────────────────────────────
 
 /** A turned metal ring with a bright bevel inside its edge, and the disc set into it. */
 export function knobGeometry(): { ring: THREE.BufferGeometry; cap: THREE.BufferGeometry } {

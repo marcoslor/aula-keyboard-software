@@ -94,7 +94,7 @@ function gridOf(layout: Layout): Grid {
     const col = Math.floor(index / ROWS);
     return row * cols + (row === 4 && col > 0 && col < 12 ? col + 1 : col);
   });
-  const shift = MIDDLE - (cols - 1) / 2;
+  const shift = Math.round(MIDDLE - (cols - 1) / 2);
   const table = <T>(at: (row: number, col: number, past: number) => T) =>
     Array.from({ length: ROWS * cols }, (_, i) => {
       const col = (i % cols) + shift;

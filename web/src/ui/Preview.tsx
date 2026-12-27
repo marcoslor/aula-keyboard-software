@@ -349,7 +349,7 @@ export function ScenePreview({ draft, seed }: { draft: Draft; seed: number }) {
           for (let i = 0; i < STRIP_LEDS; i++) fill.addColorStop((i + 0.5) / STRIP_LEDS, led(tone, rgb, i));
           return fill;
         };
-        if (edge.mode && !model.slot) {
+        if (edge.mode && model.strips.edge && !model.slot) {
           // Fainter the further out, on both sides.
           const light = along([0, SCENE_H], [0, 0], sides.out);
           for (const [out, alpha] of [[SPILL, 0.28], [SPILL * 0.6, 0.5], [SPILL * 0.3, 1]]) {
@@ -369,11 +369,11 @@ export function ScenePreview({ draft, seed }: { draft: Draft; seed: number }) {
           const { x, y, h } = model.slot;
           const [top, bottom] = [y0 + (y - h / 2) * scale, y0 + (y + h / 2) * scale];
           box(ctx, x0 + x * scale - 2, top, 4, bottom - top, 2, own.mode ? along([0, bottom], [0, top], (model.strips.badge ? bar : sides).out) : DARK);
-        } else {
+        } else if (model.badge) {
           // Between Page Down and the arrows, as on the real one.
-          const bx = x0 + (model.width - 3) * scale + 3;
+          const bx = x0 + model.badge.x * scale + 3;
           const bw = 3 * scale - 6;
-          box(ctx, bx, y0 + 3 * scale + 6, bw, scale - 12, 6, badge.mode ? along([bx, 0], [bx + bw, 0], bar.out) : DARK);
+          box(ctx, bx, y0 + (model.badge.y - 0.5) * scale + 6, bw, scale - 12, 6, badge.mode ? along([bx, 0], [bx + bw, 0], bar.out) : DARK);
         }
       },
       moves: ({ badge, edge }) => keys.moves() || stripMoves(badge) || stripMoves(edge),
