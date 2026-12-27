@@ -1,18 +1,19 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { EFFECTS, STRIP_MODES, effectInfo } from '@/lib/effects';
+import { useState, type ReactNode } from 'react';
+import { EFFECTS, STRIP_MODES, effectInfo, gaugeOf } from '@/lib/effects';
 import { COLORFUL, DEFAULT_PALETTE, EFFECT_PER_KEY, STRIP, STRIP_SPEEDS, type EffectParams, type RGB, type Strip, type StripId } from '@/lib/hid/protocol';
 import { MODELS, stripsOf } from '@/lib/models';
 import { paintsOf } from '@/lib/paints';
 import { SHOWS, ShowSim, showName } from '@/lib/shows';
 import { editConfig, lookOf, withLook, type Draft } from '@/state/draft';
 import { levelsOf, lookName, paintIn, shining, useStore, type Live } from '@/state/store';
-import { rgbToHex } from '@/ui/color';
 import { EffectLight, PaintLight, ShowLight, StripLight } from '@/ui/Preview';
 import { useScenes } from '@/ui/scenes';
 import { lightingOf } from '@/ui/selectors';
 import { toLevels, toScreen, useTone } from '@/ui/tone';
+import { GaugeBody, LiveBody, PaintBody } from './extras';
+import type { Own } from './Row';
 
 /** Everything that can be set about one light, the same way for each. */
 export type LampId = 'keys' | StripId | 'looks';
@@ -26,6 +27,10 @@ export interface Choice {
   art: ReactNode;
   /** What a scene does with each light. */
   parts?: Part[];
+  /** People made it, so it can be renamed and deleted. */
+  own?: Own;
+  /** What it needs besides the light's own settings. */
+  body?: ReactNode;
 }
 export interface Part {
   id: LampId;
@@ -54,7 +59,9 @@ export interface Lamp {
   lit: boolean;
   art: ReactNode;
   off?: () => void;
-  groups: { name: string; choices: Choice[] }[];
+  /** Keeps what's here as a new one. */
+  make?: { name: string; act(): void };
+  groups: { name: string; choices: Choice[]; make?: { name: string; act(): void } }[];
   bright: Dial | null;
   speed: Dial | null;
   ink: Ink | null;
@@ -66,7 +73,24 @@ const BRIGHT = ['Off', 'Low', 'Medium', 'High', 'Full'];
 const SPEEDS: Record<number, string[]> = { 3: ['Slow', 'Medium', 'Fast'], 5: ['Slowest', 'Slow', 'Medium', 'Fast', 'Fastest'] };
 const percents = (n: number) => Array.from({ length: n }, (_, i) => (i ? `${Math.round((i / (n - 1)) * 100)}%` : 'Off'));
 
+/** What a whole keyboard's lights do, one by one. */
+export function usePartsOf(): (d: Draft) => Part[] {
+  const s = useStore();
+  return (d) => {
+    const { strips } = MODELS[d.model];
+    return [
+      { id: 'keys', name: 'Keys', now: d.config.effect ? lookName({ ...s, draft: d }) : 'Off', art: null },
+      ...stripsOf(MODELS[d.model]).map((id): Part => {
+        const strip = d.config.strip(id);
+        return { id, name: strips[id]!, now: strip.brightness ? STRIP_MODES[strip.mode].name : 'Off', art: <StripLight dots strip={strip} /> };
+      }),
+    ];
+  };
+}
+
 export function useLamps(): Lamp[] {
+  const [fresh, setFresh] = useState<string | null>(null);
+  const partsOf = usePartsOf();
   const s = useStore();
   const { draft, live, edit, endStroke, stopShow, toggleLight } = s;
   const tone = useTone();
@@ -122,24 +146,26 @@ export function useLamps(): Lamp[] {
           pick: () => s.startShow(id),
           sample: () => ({ id, show: new ShowSim(model, id, () => useStore.getState().showSettings, 5) }),
           art: <ShowLight dots model={draft.model} id={id} seed={i + 1} />,
+          body: <LiveBody />,
         })),
       },
       {
         name: 'Painted',
-        choices: paintsOf(model).slice(0, 12).map((p) => {
-          const colors = levelsOf(p, tone);
-          return {
-            id: `p${p.id}`,
-            name: p.name,
-            on: !live && painted === p.id,
-            pick() {
-              stopShow();
-              s.usePaint(p.id, colors);
-            },
-            sample: () => ({ ...editConfig(draft, (c) => (c.effect = EFFECT_PER_KEY)), keyColors: colors }),
-            art: <PaintLight dots model={draft.model} colors={colors} />,
-          };
-        }),
+        make: { name: 'New paint', act: () => s.usePaint(s.addPaint('Yours', new Map()), new Map()) },
+        choices: [
+          ...(!painted && draft.keyColors.size > 0 ? [{ id: undefined, name: 'From your keyboard', colors: draft.keyColors, mine: false }] : []),
+          ...s.paints.map((p) => ({ id: p.id, name: p.name || 'Unnamed', colors: new Map(p.colors) as ReadonlyMap<number, RGB>, mine: true })).reverse(),
+          ...paintsOf(model).map((p) => ({ id: p.id, name: p.name, colors: levelsOf(p, tone), mine: false })),
+        ].map(({ id, name, colors, mine }) => ({
+          id: `p${id}`,
+          name,
+          on: !live && effect === EFFECT_PER_KEY && painted === id,
+          pick: () => s.usePaint(id, colors),
+          sample: () => ({ ...editConfig(draft, (c) => (c.effect = EFFECT_PER_KEY)), keyColors: colors }),
+          art: <PaintLight dots model={draft.model} colors={colors} />,
+          own: mine && id ? { name, rename: (n: string) => s.renamePaint(id, n), remove: () => s.deletePaint(id) } : undefined,
+          body: <PaintBody />,
+        })),
       },
     ],
     bright: live
@@ -150,7 +176,7 @@ export function useLamps(): Lamp[] {
             else c.paintBrightness = v;
           }), 'bright'),
         ),
-    speed: live
+    speed: live?.id === 'clock' ? null : live
       ? { value: s.showSettings.speed, names: SPEEDS[5], set: (speed) => s.set({ showSettings: { ...s.showSettings, speed } }) }
       : params && info.speed
         ? { value: params.speed, names: SPEEDS[5], set: (speed) => patch({ speed }) }
@@ -180,62 +206,87 @@ export function useLamps(): Lamp[] {
     const strip = draft.config.strip(id);
     const mode = STRIP_MODES[strip.mode];
     const change = (p: Partial<Strip>) => edit((d) => editConfig(d, (c) => c.setStrip(id, { ...c.strip(id), ...p })), `strip-${id}`);
+    const badge = id === 'badge' && model.gauge;
+    const battery = badge && s.gauge === 'on';
     const lit = strip.mode !== STRIP.off && strip.brightness > 0;
     return {
       id,
       name: model.strips[id]!,
-      now: lit ? mode.name : 'Off',
-      lit,
+      now: battery ? 'Battery' : lit ? mode.name : 'Off',
+      lit: lit || battery,
       art: <StripLight dots strip={strip} />,
       off: () => lit && toggleLight(id),
       groups: [
         {
           name: 'Effects',
-          choices: STRIP_MODES.filter((m) => m.id !== STRIP.off).map((m) => {
-            const as = shining({ ...strip, mode: m.id });
-            return { id: `${id}${m.id}`, name: m.name, on: lit && m.id === strip.mode, pick: () => change(as), sample: () => editConfig(draft, (c) => c.setStrip(id, as)), art: <StripLight dots strip={as} /> };
-          }),
+          choices: [
+            ...STRIP_MODES.filter((m) => m.id !== STRIP.off).map((m): Choice => {
+              const as = shining({ ...strip, mode: m.id });
+              return {
+                id: `${id}${m.id}`,
+                name: m.name,
+                on: !battery && lit && m.id === strip.mode,
+                pick() {
+                  if (battery) s.set({ gauge: 'left' });
+                  change(as);
+                },
+                sample: () => editConfig(draft, (c) => c.setStrip(id, as)),
+                art: <StripLight dots strip={as} />,
+                body: badge && s.gauge === 'left' ? <GaugeBody /> : undefined,
+              };
+            }),
+            ...(badge ? [{ id: 'gauge', name: 'Battery', on: battery, pick: () => s.set({ gauge: 'on' }), art: <StripLight dots strip={gaugeOf(s.device.battery)} />, body: <GaugeBody /> }] : []),
+          ],
         },
       ],
-      bright: dial(id, lit, strip.brightness, BRIGHT, (brightness) => change({ brightness })),
-      speed: lit && mode.speed ? { value: strip.speed, names: SPEEDS[STRIP_SPEEDS], set: (speed) => change({ speed }) } : null,
-      ink: lit && mode.color ? { slots: DEFAULT_PALETTE.map((c) => toScreen(tone, c)), active: strip.color, pick: (color) => change({ color }) } : null,
+      bright: battery ? null : dial(id, lit, strip.brightness, BRIGHT, (brightness) => change({ brightness })),
+      speed: !battery && lit && mode.speed ? { value: strip.speed, names: SPEEDS[STRIP_SPEEDS], set: (speed) => change({ speed }) } : null,
+      ink: !battery && lit && mode.color ? { slots: DEFAULT_PALETTE.map((c) => toScreen(tone, c)), active: strip.color, pick: (color) => change({ color }) } : null,
       flip: null,
       done: endStroke,
     };
   });
 
   const look = lookOf(draft);
-  const here = live ? undefined : [...own, ...made].find((x) => x.look === look);
-  const partsOf = (d: Draft): Part[] => [
-    { id: 'keys', name: 'Keys', now: d.config.effect ? lookName({ ...s, draft: d }) : 'Off', art: null },
-    ...stripsOf(model).map((id): Part => {
-      const strip = d.config.strip(id);
-      return { id, name: model.strips[id]!, now: strip.brightness ? STRIP_MODES[strip.mode].name : 'Off', art: <StripLight dots strip={strip} /> };
-    }),
-  ];
+  // Two can look the same, so the one that was chosen comes first.
+  const here = live ? undefined : (own.find((l) => l.id === s.scene && l.look === look) ?? [...own, ...made].find((x) => x.look === look));
+  // Chosen, and changed since.
+  const changed = here || live ? undefined : own.find((l) => l.id === s.scene);
   const looks: Lamp = {
     id: 'looks',
     name: 'Scenes',
-    now: here?.name ?? 'Your own mix',
+    now: here?.name ?? (changed ? `${changed.name}, changed` : 'Not saved yet'),
     lit: true,
     art: null,
+    make: { name: 'Save as a new scene', act: () => setFresh(s.addLook(here?.name)) },
     groups: [
-      ...(own.length ? [{ name: 'Yours', list: own }] : []),
-      { name: 'Scenes', list: made },
-    ].map(({ name, list }) => ({
+      { name: 'Yours', list: [...own].reverse(), mine: true, make: changed && { name: `Update ${changed.name}`, act: () => s.updateLook(changed.id) } },
+      { name: 'Ready-made', list: made, mine: false },
+    ].filter((g) => g.list.length).map(({ name, list, mine, make }) => ({
       name,
+      make,
       choices: list.map((x, i) => ({
         id: x.id,
         name: x.name,
         on: x.id === here?.id,
         pick() {
+          if (mine) return s.useLook(x.id);
+          s.set({ scene: null });
           stopShow();
           edit((d) => withLook(d, x.draft));
         },
         parts: partsOf(x.draft),
         sample: () => withLook(draft, x.draft),
         art: <EffectLight dots model={draft.model} lighting={lightingOf(x.draft)} seed={i + 1} />,
+        own: mine
+          ? {
+              name: x.name,
+              fresh: x.id === fresh,
+              items: x.look === look ? [] : [{ name: 'Replace with these lights', icon: 'update' as const, onClick: () => (s.updateLook(x.id), s.set({ scene: x.id })) }],
+              rename: (n: string) => s.renameLook(x.id, n),
+              remove: () => (setFresh(null), s.deleteLook(x.id)),
+            }
+          : undefined,
       })),
     })),
     bright: null,
@@ -246,6 +297,3 @@ export function useLamps(): Lamp[] {
   };
   return [keys, ...strips, looks];
 }
-
-export const allOf = (l: Lamp): Choice[] => l.groups.flatMap((g) => g.choices);
-export const inkOf = ({ slots, active }: Ink) => (active === null ? null : rgbToHex(slots[active]));

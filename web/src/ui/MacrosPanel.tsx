@@ -14,13 +14,13 @@ import { Icon } from './Icon';
 import { MenuButton, OwnTabs, RemovedNote } from './Owned';
 import { useRecorder } from './recorder';
 
-const pair = (type: 'key' | 'button', code: number): MacroEvent[] => [
+export const pair = (type: 'key' | 'button', code: number): MacroEvent[] => [
   { type, code, delay: 20 },
   { type, code, release: true, delay: 20 },
 ];
 
 /** Below this, how full the memory is doesn't matter to anyone. */
-const NEARLY_FULL = 0.75;
+export const NEARLY_FULL = 0.75;
 
 export function MacrosPanel() {
   const { draft, macro: id, set, edit, deleteMacro } = useStore();
@@ -209,7 +209,7 @@ function Track({ events, live, onChange }: { events: readonly MacroEvent[]; live
   );
 }
 
-function Wait({ label, value, onChange }: { label: string; value: number; onChange: (ms: number) => void }) {
+export function Wait({ label, value, onChange }: { label: string; value: number; onChange: (ms: number) => void }) {
   return (
     <label>
       {label}
@@ -225,10 +225,10 @@ const REPEAT: { id: MacroMode; name: string; hint: string }[] = [
   { id: 'toggle', name: 'Until any key', hint: 'Repeats until you press any key' },
 ];
 
-const nameOf = (model: ModelId, layer: LayerId, key: number) => (layer ? `${LAYERS[layer].name} + ${keyName(model, key)}` : keyName(model, key));
+export const nameOf = (model: ModelId, layer: LayerId, key: number) => (layer ? `${LAYERS[layer].name} + ${keyName(model, key)}` : keyName(model, key));
 
 /** Which keys play it, and for how long. */
-function Trigger({ id }: { id: number }) {
+export function Trigger({ id }: { id: number }) {
   const { draft, selection, layer, set, edit } = useStore();
   const keys = [...selection];
   const places = draft.layers.flatMap((l, li) =>
@@ -262,7 +262,7 @@ function Trigger({ id }: { id: number }) {
       <div className="put">
         <Pick label="Layer" value={layer} options={LAYERS} onChange={(l) => set({ layer: l })} />
         <Button main disabled={!keys.length} onClick={() => (edit((d) => assign(d, layer, keys, macroCode({ macro: id, mode, count }))), set({ selection: new Set() }))}>
-          {keys.length === 0 ? 'Pick a key above' : keys.length === 1 ? `Put on ${nameOf(draft.model, layer, keys[0])}` : `Put on ${keys.length} keys`}
+          {keys.length === 0 ? 'Pick a key' : keys.length === 1 ? `Put on ${nameOf(draft.model, layer, keys[0])}` : `Put on ${keys.length} keys`}
         </Button>
       </div>
       <h2>Repeats</h2>

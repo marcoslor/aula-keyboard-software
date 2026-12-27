@@ -321,7 +321,7 @@ export function StripLights({ id }: { id: StripId }) {
 }
 
 /** Which key does something, wherever it was put. */
-function Shortcut({ code, does }: { code: number; does: string }) {
+export function Shortcut({ code, does }: { code: number; does: string }) {
   const { draft } = useStore();
   for (const { id, name } of LAYERS) {
     const key = [...draft.layers[id]].find(([, c]) => c === code)?.[0];

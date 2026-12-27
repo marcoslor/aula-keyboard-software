@@ -1,12 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { COLORWAYS } from '@/lib/colorways';
 import { useStore } from '@/state/store';
 import { Board } from '@/ui/Board';
 import { hexToRgb, mix, rgbToHex } from '@/ui/color';
+import { Coffee } from '@/ui/Coffee';
 import { HistoryMenu } from '@/ui/HistoryMenu';
 import { KeyboardMenu } from '@/ui/KeyboardMenu';
+import { Mini } from '@/ui/Mini';
+import { RemovedNote } from '@/ui/Owned';
+import { ProfileMenu } from '@/ui/ProfileMenu';
 import { SaveBar } from '@/ui/SaveBar';
 import { useSession } from '@/ui/session';
 import { fadeAcross, fadeDown, fadeUp } from './dither';
@@ -17,7 +21,7 @@ const blend = (a: string, b: string, t: number) => rgbToHex(mix(hexToRgb(a)!, he
 const MASKS = { '--fade-down': fadeDown, '--fade-up': fadeUp, '--fade-across': fadeAcross };
 
 export function Lab() {
-  const { mode, colorway, room } = useStore();
+  const { mode, colorway, room, matching, saving } = useStore();
   const stage = useRef<HTMLElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box>({ left: 230, right: 420, bottom: 60, top: 70 });
@@ -37,7 +41,16 @@ export function Lab() {
     return () => size.disconnect();
   }, []);
 
-  const dim = room === 'auto' ? mode === 'light' : room === 'dim';
+  // Nothing can be reached while it saves, and after that whatever was in use is again.
+  useLayoutEffect(() => {
+    if (!saving) return;
+    const was = document.activeElement;
+    return () => {
+      if (was instanceof HTMLElement && document.activeElement === document.body) requestAnimationFrame(() => was.focus({ preventScroll: true }));
+    };
+  }, [saving]);
+
+  const dim = room === 'auto' ? mode === 'light' || matching !== null : room === 'dim';
   const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
   useEffect(() => document.documentElement.style.setProperty('--page', look.field), [look]);
   const { mod } = COLORWAYS[colorway].caps;
@@ -45,21 +58,26 @@ export function Lab() {
   const raised = useMemo(() => [colors[1], ...colors.slice(1)], [colors]);
 
   return (
-    <div className="app lab" data-dim={dim} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS } as CSSProperties}>
+    <div className="app lab" data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS } as CSSProperties}>
       <main className="stage" ref={stage}>
         <Room colors={colors} board={box} tall={tall} />
         <Board dim={dim} insets={box} />
-        <div className="frame">
+        <h1 className="sr-only">AULA keyboard software</h1>
+        <div className="frame" inert={saving}>
           <div className="slot" ref={slot} />
           <List colors={raised} stage={stage} />
           <div className="top">
             <HistoryMenu />
+            <ProfileMenu />
             <KeyboardMenu dim={dim} />
           </div>
         </div>
         <div className="saves" style={{ left: box.left, right: box.right }}>
+          <RemovedNote />
           <SaveBar />
         </div>
+        <Coffee />
+        <Mini />
       </main>
     </div>
   );

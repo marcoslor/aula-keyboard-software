@@ -4,9 +4,11 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNod
 import { clamp, type RGB } from '@/lib/hid/protocol';
 import { MODES, useStore, type Zone } from '@/state/store';
 import { fromHsv, rgbToHex, toHsv } from '@/ui/color';
+import { useCalm } from '@/ui/hooks';
 import { useTry } from '@/ui/trying';
 import { CELL, bayer } from './dither';
 import type { Choice, Dial, Ink, LampId } from './lamps';
+import { ease, onFrame, pointer, rings } from './motion';
 
 export const openLamp = (zone: LampId) => useStore.getState().set({ zone: zone as Zone, coloring: false, trying: null, tryingLive: null });
 
@@ -58,7 +60,7 @@ function useDrag(move: (x: number) => void, done?: () => void) {
 }
 
 /** A slider with a few stops. The further along, the more of its cells are lit, until it's solid. */
-export function Steps({ label, dial, done }: { label: string; dial: Dial; done(): void }) {
+export function Steps({ label, dial, done, flow = 1.2 }: { label: string; dial: Dial; done(): void; /** How fast its cells drift. */ flow?: number }) {
   const last = dial.names.length - 1;
   const first = dial.names[0] === 'Off' ? 1 : 0;
   const count = last - first + 1;
@@ -66,23 +68,61 @@ export function Steps({ label, dial, done }: { label: string; dial: Dial; done()
   const to = (v: number) => v !== dial.value && dial.set(clamp(v, first, last));
   const drag = useDrag((x) => to(first + Math.min(count - 1, Math.floor(x * count))), done);
 
+  const cells = useRef<HTMLCanvasElement>(null);
+  const calm = useCalm();
+  const at = (dial.value - first + 1) / count;
+  const now = useRef({ at, flow });
+  const redraw = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const el = track.current!;
-    const size = new ResizeObserver(() => {
-      const [w, h] = [Math.ceil(el.clientWidth / CELL), Math.ceil(el.clientHeight / CELL)];
+    now.current = { at, flow };
+    redraw.current?.();
+  }, [at, flow]);
+
+  useEffect(() => {
+    const el = cells.current!;
+    const box = track.current!;
+    const ctx = el.getContext('2d')!;
+    let [edge, phase, halo] = [now.current.at, 0, 0];
+    const draw = (time: number, dt: number) => {
+      const [w, h] = [Math.ceil(box.clientWidth / CELL), Math.ceil(box.clientHeight / CELL)];
       if (!w || !h) return;
-      // Masks are smoothed when they grow, so every cell is drawn at its real size.
-      const cell = Math.round(CELL * Math.max(1, devicePixelRatio));
-      const canvas = document.createElement('canvas');
-      Object.assign(canvas, { width: w * cell, height: h * cell });
-      const ctx = canvas.getContext('2d')!;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (0.06 + (1.04 * x) / w > bayer(x, y)) ctx.fillRect(x * cell, y * cell, cell, cell);
-      el.style.setProperty('--ramp', `url(${canvas.toDataURL()})`);
-      el.style.setProperty('--ramp-size', `${w * CELL}px ${h * CELL}px`);
-    });
-    size.observe(el);
-    return () => size.disconnect();
-  }, []);
+      if (el.width !== w || el.height !== h) {
+        Object.assign(el, { width: w, height: h });
+        Object.assign(el.style, { width: `${w * CELL}px`, height: `${h * CELL}px` });
+      }
+      edge = calm ? now.current.at : ease(edge, now.current.at, dt, 0.14);
+      phase += dt * now.current.flow;
+      const { left, top, right, bottom } = box.getBoundingClientRect();
+      const [px, py] = [(pointer.x - left) / CELL, (pointer.y - top) / CELL];
+      const over = pointer.over && pointer.x > left - 30 && pointer.x < right + 30 && pointer.y > top - 30 && pointer.y < bottom + 30;
+      halo = ease(halo, over && !calm ? (pointer.down ? 0.7 : 0.4) : 0, dt, 0.25);
+      const waves = calm ? [] : rings.map((r) => ({ x: (r.x - left) / CELL, y: (r.y - top) / CELL, r: ((time - r.at) / 1000) * 310, f: 0.7 * Math.exp((-(time - r.at) / 1000) * 2.6) }));
+      const [r, g, b] = getComputedStyle(box).color.match(/[\d.]+/g)!.map(Number);
+      const image = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const along = x / w;
+          let v = 0.06 + 1.04 * along;
+          // Both ends stay as they are: nearly nothing, and solid.
+          if (!calm) v += 0.62 * along * (1 - along) * Math.sin(x * 0.17 + Math.sin(y * 0.5) * 0.5 - phase);
+          if (halo > 0.01) v += halo * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / 260);
+          for (const n of waves) v += n.f * Math.exp(-(((Math.hypot(x - n.x, y - n.y) - n.r) / 9) ** 2));
+          if (v > bayer(x, y)) image.data.set([r, g, b, along <= edge ? 255 : 46], (y * w + x) * 4);
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+    };
+    const still = () => draw(performance.now(), 0);
+    redraw.current = still;
+    const size = new ResizeObserver(still);
+    size.observe(box);
+    const stop = calm ? () => {} : onFrame(draw);
+    return () => {
+      redraw.current = null;
+      size.disconnect();
+      stop();
+    };
+  }, [calm]);
 
   return (
     <div className="steps">
@@ -97,7 +137,7 @@ export function Steps({ label, dial, done }: { label: string; dial: Dial; done()
         aria-valuemax={last}
         aria-valuenow={dial.value}
         aria-valuetext={dial.names[dial.value]}
-        style={{ '--at': (dial.value - first + 1) / count } as CSSProperties}
+        style={{ '--at': at } as CSSProperties}
         onKeyDown={(e) => {
           const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
           if (!by) return;
@@ -107,6 +147,7 @@ export function Steps({ label, dial, done }: { label: string; dial: Dial; done()
         }}
         {...drag}
       >
+        <canvas ref={cells} aria-hidden />
         <i />
       </div>
     </div>

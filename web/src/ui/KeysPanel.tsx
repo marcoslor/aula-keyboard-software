@@ -12,9 +12,9 @@ import { Button, Pick } from './controls';
 import { Icon } from './Icon';
 import { useTry } from './trying';
 
-const TAP = 3;
-const TAP_DEFAULT = 200;
-const TAP_TIMES = [0, 100, 140, 200, 260, 300];
+export const TAP = 3;
+export const TAP_DEFAULT = 200;
+export const TAP_TIMES = [0, 100, 140, 200, 260, 300];
 
 export function KeysPanel() {
   const { draft, layer, selection, edit, set, device } = useStore();
@@ -203,7 +203,7 @@ export function KeysPanel() {
 }
 
 /** Pointed at, it shows on the keys that are picked. */
-function ActionButton({ name, disabled, on, onClick, onTry }: { name: string; disabled: boolean; on: boolean; onClick: () => void; onTry: () => Draft }) {
+export function ActionButton({ name, disabled, on, onClick, onTry }: { name: string; disabled: boolean; on: boolean; onClick: () => void; onTry: () => Draft }) {
   const { stop, ...hover } = useTry(disabled ? undefined : onTry);
   return (
     <button type="button" disabled={disabled} aria-pressed={on} onClick={() => (stop(), onClick())} {...hover}>

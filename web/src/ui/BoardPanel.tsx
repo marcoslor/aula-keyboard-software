@@ -11,10 +11,10 @@ import { NewTile, OwnTile } from './Tile';
 import { readable } from './wire';
 
 /** The OEM app's presets, in seconds. */
-const SLEEP = [30, 60, 120, 180, 300, 600, 900, 1200, 0];
-const sleepName = (s: number) => (s === 0 ? 'Never' : s < 60 ? `${s} s` : `${s / 60} min`);
+export const SLEEP = [30, 60, 120, 180, 300, 600, 900, 1200, 0];
+export const sleepName = (s: number) => (s === 0 ? 'Never' : s < 60 ? `${s} s` : `${s / 60} min`);
 
-const VIEWS = [
+export const VIEWS = [
   { id: 'settings', name: 'Settings' },
   { id: 'colours', name: 'Colour match' },
   { id: 'setups', name: 'Profiles' },
@@ -35,7 +35,7 @@ export function BoardPanel() {
   );
 }
 
-const DEBOUNCE = [1, 2, 3, 4, 5];
+export const DEBOUNCE = [1, 2, 3, 4, 5];
 
 function Settings() {
   const { draft, edit, endStroke, device } = useStore();
@@ -76,7 +76,7 @@ function Settings() {
 }
 
 /** One match for each set of switches, because the housings and caps change the light. */
-function Colours() {
+export function Colours() {
   const { calibrations, calibration, useCalibration: pick, renameCalibration, deleteCalibration, startMatching, connect, device } = useStore();
   const connected = device.status === 'ready' || device.status === 'writing';
   const busy = device.status === 'writing' || device.status === 'connecting';
@@ -120,7 +120,7 @@ function Colours() {
   );
 }
 
-function download(label: string, data: unknown) {
+export function download(label: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
@@ -129,8 +129,18 @@ function download(label: string, data: unknown) {
   URL.revokeObjectURL(url);
 }
 
+export async function importProfile(file: File): Promise<void> {
+  const { saveProfile, set } = useStore.getState();
+  try {
+    saveProfile(file.name.replace(/\.json$/i, ''), saveDraft(loadDraft(JSON.parse(await file.text()))));
+  } catch (err) {
+    const text = err instanceof SyntaxError ? 'That file isn’t valid JSON.' : (err as Error).message;
+    set({ notice: { kind: 'error', text } });
+  }
+}
+
 function Profiles() {
-  const { profiles, saveProfile, useProfile: take, renameProfile, deleteProfile, draft, set } = useStore();
+  const { profiles, saveProfile, useProfile: take, renameProfile, deleteProfile, draft } = useStore();
   const file = useRef<HTMLInputElement>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const all = useMemo(() => profiles.map((p) => ({ ...p, draft: loadDraft(p.data) })), [profiles]);
@@ -171,13 +181,7 @@ function Profiles() {
         onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (!f) return;
-          try {
-            saveProfile(f.name.replace(/\.json$/i, ''), saveDraft(loadDraft(JSON.parse(await f.text()))));
-          } catch (err) {
-            const text = err instanceof SyntaxError ? 'That file isn’t valid JSON.' : (err as Error).message;
-            set({ notice: { kind: 'error', text } });
-          }
+          if (f) await importProfile(f);
         }}
       />
     </div>
@@ -186,7 +190,7 @@ function Profiles() {
 
 const ARROW = { tx: '→', rx: '←', note: '' };
 
-function CopyLog() {
+export function CopyLog() {
   const log = useStore((s) => s.log);
   const [copied, setCopied] = useState(false);
   const text = () => log.map((l) => `${ARROW[l.dir] || '·'} ${l.text}`).join('\n');
@@ -201,7 +205,7 @@ function CopyLog() {
 }
 
 /** Every packet, with what it is in words. */
-function Log() {
+export function Log() {
   const log = useStore((s) => s.log);
   const list = useRef<HTMLOListElement>(null);
 

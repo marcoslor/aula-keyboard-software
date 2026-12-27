@@ -26,7 +26,7 @@ function mask(w: number, h: number, shade: (x: number, y: number) => number): st
 /** CSS pixels to a cell: fine enough to be a shade before it's a pattern. */
 export const CELL = 2;
 /** Solid on top and gone at the bottom, or the other way around. */
-export const fadeDown = mask(8, 28, (_, y) => 1 - (y + 0.5) / 28);
+export const fadeDown = mask(8, 14, (_, y) => 1 - (y + 0.5) / 14);
 export const fadeUp = mask(8, 14, (_, y) => (y + 0.5) / 14);
 /** Solid on the left and gone on the right. */
 export const fadeAcross = mask(48, 8, (x) => 1 - (x + 0.5) / 48);
