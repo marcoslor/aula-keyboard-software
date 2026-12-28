@@ -1,0 +1,312 @@
+.app.layout { grid-template-rows: minmax(0, 1fr); }
+.app.layout { display: grid; height: 100dvh; overflow: hidden; }
+.layout .stage { position: relative; height: auto; overflow: hidden; }
+.room { position: absolute; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
+
+/* ── Where things go ───────────────────────────────────────────────────
+ * The lights and the list keep to the window's edges, whatever its size. Only
+ * the keyboard has a largest size. `.slot` is its place, which the 3D one follows.
+ */
+.frame { position: absolute; inset: 0; display: grid; padding: 16px 28px 0; column-gap: 36px; pointer-events: none;
+  grid: 'sections top top' auto 'lamps slot list' minmax(0, 1fr) / 184px minmax(0, 1fr) 372px; }
+.frame > :not(.slot, .free) { pointer-events: auto; }
+.free { grid-area: slot; }
+.frame :where(.sections, .lamps, .column) button { border: 0; background: none; text-align: left; }
+.slot { grid-area: slot; justify-self: center; align-self: center; width: 100%; max-width: 1080px; height: 100%; max-height: 640px; translate: 0 -3%; }
+.top { grid-area: top; display: flex; gap: 8px; justify-self: end; align-self: start; }
+.saves { position: absolute; bottom: 20px; height: 0; }
+.saves .save-bar { bottom: 0; }
+.layout .keyboard-menu:not(.item-menu) { inset: 66px 28px auto auto; }
+
+.sections { grid-area: sections; display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 30px; }
+.sections button { padding: 3px 0; font-size: 26px; font-weight: 850; font-stretch: 116%; line-height: 1.15; color: var(--soft); }
+.sections button:hover, .sections button[aria-pressed='true'] { color: var(--ink); }
+.lamps { grid-area: lamps; display: flex; flex-direction: column; gap: 2px; margin-left: -12px; }
+.lamps button { display: grid; padding: 8px 12px; border-radius: 10px; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.lamps small { overflow: hidden; font-size: 14px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; opacity: 0.78; }
+.lamps button:hover { background: var(--well); }
+.lamps button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+/* Beside the tall names there's nothing, so the list starts under the buttons. */
+.column { grid-area: list; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: -88px; }
+.list { flex: 1; min-height: 0; container-type: inline-size; padding: 20px 0 110px; overflow: auto; scrollbar-width: none; overscroll-behavior: contain;
+  mask: var(--fade-up) 0 0 / 16px 28px repeat-x, var(--fade-down) 0 100% / 16px 28px repeat-x, linear-gradient(#000 0 0) 0 28px / 100% calc(100% - 56px) no-repeat; }
+
+@media (min-width: 1241px) and (min-aspect-ratio: 1/1) {
+  .slot, .free { grid-area: 1 / 2 / -1 / 3; }
+  .free { margin: 56px -20px 76px; }
+}
+
+/* A small landscape window: the names lie down, and the keyboard gets their column. */
+@media (max-width: 1240px) {
+  .frame { padding: 14px 20px 0; column-gap: 24px; grid: 'sections top' auto 'lamps list' auto 'slot list' minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 34vw, 372px); }
+  .sections { flex-direction: row; gap: 18px; align-items: center; height: 40px; margin: 0 0 12px; }
+  .sections button { font-size: 20px; }
+  .lamps { flex-direction: row; flex-wrap: wrap; }
+  .lamps button { padding: 6px 12px; font-size: 15px; }
+  .lamps small { font-size: 13px; }
+  .column { margin-top: 8px; }
+}
+
+/* Taller than wide: the keyboard on top, and all there is to choose below it. */
+@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+  .frame { grid: 'top' auto 'sections' auto 'slot' auto 'lamps' auto 'list' minmax(0, 1fr) / minmax(0, 1fr); }
+  .slot { --tall: 1; height: clamp(170px, 46vw, 36dvh); max-height: 480px; translate: none; }
+  .sections { flex-direction: row; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 34px); height: auto; margin: 14px 0 0; }
+  .sections button { font-size: clamp(20px, 3vw, 30px); }
+  .lamps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
+  .lamps button { padding: 7px 10px; font-size: clamp(13.5px, 1.9vw, 18px); }
+  .column { margin-top: 10px; }
+  .top { width: 100%; justify-content: space-between; }
+}
+@media (max-width: 760px) {
+  .frame { padding: 10px 14px 0; }
+  .lamps { grid-auto-columns: auto; gap: 0; }
+  .lamps button { padding: 7px 8px; white-space: nowrap; }
+  .layout .keyboard-menu:not(.item-menu) { inset: 60px 14px auto auto; }
+  .layout .profile { display: block; }
+}
+
+/* ── The list ── */
+.entries { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; }
+.entries h2 { grid-column: 1 / -1; margin: 22px 14px 6px; font-size: 14px; font-weight: 700; color: var(--soft); }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; font-size: 21px; font-weight: 750; font-stretch: 108%; }
+/* Pointed at, it comes apart on the way to the light. */
+.row:not([aria-pressed='true']):hover::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: var(--well);
+  mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 236px) 100% no-repeat, var(--fade-across) calc(100% - 140px) 0 / 96px 16px repeat-y; animation: arrive 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes arrive { from { mask-size: 0% 100%, 96px 16px; mask-position: 0 0, -96px 0; } }
+.entries > .row[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+.entry { position: relative; z-index: 0; }
+.entry[data-on] { grid-column: 1 / -1; margin: 4px 0; border-radius: 14px; background: var(--well); overflow: hidden; }
+.entry[data-on] .row { min-height: 54px; font-size: 25px; font-weight: 850; }
+.entry > :not(.room) { position: relative; }
+.entry-body { display: grid; gap: 20px; padding: 4px 14px 16px; }
+.entry-body > div:first-child { display: grid; align-content: start; gap: 18px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.plain { justify-self: start; padding: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+@container (min-width: 640px) {
+  .entries { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .entry-body { grid-template-columns: 1fr 1fr; gap: 32px; }
+}
+
+.dots { display: block; flex: none; }
+/* The keyboard in miniature. The chosen one is larger. */
+.tiny { display: block; border-radius: 4px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15), height 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+/* A light strip runs from one LED into the next, set in the dark like the real ones. */
+.dots canvas:not(.tiny), .side canvas, .badge canvas { display: block; box-sizing: content-box; width: 64px; height: 7px; border: 3px solid var(--night); border-radius: 7px; background: var(--night); }
+
+.steps { display: grid; grid-template-columns: 1fr auto; gap: 8px 6px; font-size: 14px; }
+.steps > div { position: relative; grid-column: 1 / -1; height: 28px; border-radius: 7px; background: color-mix(in oklab, var(--field) 50%, var(--well)); overflow: hidden; touch-action: none; cursor: ew-resize; }
+.steps canvas { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+.steps i { position: absolute; inset: 0 auto 0 calc(var(--at) * 100% - 4px); width: 4px; background: var(--ink); transition: left 0.14s; }
+
+.ribbons { display: grid; align-content: start; gap: 12px; }
+.slots { display: flex; gap: 6px; height: 40px; }
+.slots button { position: relative; flex: 1; padding: 0; border-radius: 8px; overflow: hidden; transition: flex 0.2s; }
+.slots button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 34%, transparent); }
+.slots button[aria-pressed='true'] { flex: 2.4; box-shadow: 0 0 0 2px var(--well), 0 0 0 5px var(--ink); }
+.blend { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+.ribbon { position: relative; height: 32px; touch-action: none; cursor: ew-resize; }
+.ribbon .blend { clip-path: inset(0 round 8px); }
+.ribbon::after { content: ''; position: absolute; top: -5px; bottom: -5px; left: calc(7px + var(--x) * (100% - 14px)); width: 14px; translate: -50%; border-radius: 7px; background: var(--c); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--well); }
+
+/* ── Scenes, and one light after the other ── */
+.list { position: relative; }
+.list section + section { padding-top: 44px; }
+.row:has(.tiny) { min-height: 54px; }
+.row:has(.scene-art) { min-height: 70px; }
+.scene-art { display: grid; grid-template-columns: 10px auto 10px; gap: 4px; align-items: center; }
+.scene-art .dots { grid-column: 2; }
+.scene-art .side { position: relative; grid-area: 1 / 3; align-self: stretch; container-type: size; }
+.scene-art .side:first-child { grid-area: 1 / 1; }
+/* Its first LED is at the front. */
+.scene-art .side canvas { position: absolute; top: 50%; left: 50%; width: calc(78cqh - 4px); height: 4px; border-width: 2px; translate: -50% -50%; rotate: -90deg; }
+.scene-art .badge { grid-column: 2; justify-self: end; }
+.scene-art .badge canvas { width: 40px; height: 4px; border-width: 2px; }
+.parts { display: grid; padding: 0 0 10px; }
+.parts button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; min-height: 34px; padding: 0 14px; font-size: 15px; }
+.parts button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+/* Close up, the board runs off the window, and the names get a blur behind them, as big as they are. */
+.layout .board { mask-image: none; }
+.frame { isolation: isolate; }
+.sections { anchor-name: --names; }
+.lamps > :last-child { anchor-name: --last-name; }
+.frame > .veil { position: absolute; z-index: -1; left: 0; top: calc(anchor(--names top) - 60px); bottom: calc(anchor(--last-name bottom) - 64px); width: 300px; pointer-events: none;
+  opacity: 0; transition: opacity 0.55s cubic-bezier(0.3, 0, 0.2, 1);
+  background: color-mix(in oklab, var(--field) 18%, transparent); backdrop-filter: blur(32px);
+  mask-image: linear-gradient(90deg, #000 55%, rgb(0 0 0 / 0.72) 70%, rgb(0 0 0 / 0.24) 88%, transparent), linear-gradient(transparent, #000 60px calc(100% - 64px), transparent); mask-composite: intersect; }
+.board[data-close] ~ .frame > .veil:not(.veil-list), .veil-list[data-on] { opacity: 1; }
+.frame > .veil-list { left: auto; right: 0; top: 60px; bottom: 0; width: 470px; mask-image: linear-gradient(-90deg, #000 72%, transparent), linear-gradient(transparent, #000 70px); }
+/* Over lit keys, a dimmed name would be gone. */
+.frame :is(.sections, .lamps) button { transition: color 0.4s; }
+.board[data-close] ~ .frame { --soft: color-mix(in oklab, var(--ink) 82%, transparent); }
+.board[data-close] ~ .frame :is(.sections, .lamps) { text-shadow: 0 0 10px var(--field), 0 0 3px color-mix(in oklab, var(--field) 60%, transparent); }
+.board[data-close] ~ .frame :is(.sections, .lamps) [aria-pressed='true'] { text-shadow: none; }
+.board[data-close] ~ .frame .sections [aria-pressed='true'] { text-shadow: inherit; }
+/* With the names over and under the keyboard, there's a blur for each. */
+@media (max-width: 1240px), (max-aspect-ratio: 1/1) {
+  .frame > .veil-list { display: none; }
+  .frame > .veil { inset: 0 0 auto; width: auto; height: 150px; mask-image: linear-gradient(#000 90px, transparent); mask-composite: add; }
+  .lamps { border-radius: 12px; transition: background-color 0.55s; }
+  .board[data-close] ~ .frame .lamps { background: color-mix(in oklab, var(--field) 30%, transparent); backdrop-filter: blur(24px); }
+}
+
+/* ── What people made, and making more ── */
+.frame .add { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.entries > .add { font-size: 17px; font-weight: 700; }
+.lamps .add { gap: 8px; font-size: 15px; color: var(--soft); }
+.lamps .add:hover { color: var(--ink); }
+.layout .own-row > .row { padding-right: 46px; }
+.layout .entry .row:has(.scene-art) { min-height: 70px; }
+.layout .entry[data-on] .row:has(.tiny) { min-height: 96px; }
+.layout .entry[data-on] .row:has(.scene-art) { min-height: 112px; }
+.entry[data-on] .row:has(.tiny) > span:first-child { white-space: normal; overflow-wrap: anywhere; line-height: 1.12; }
+.layout .entry[data-on] .own-row .row { font-size: 21px; }
+.layout .row > .scene-art, .layout .row > .dots { margin-left: 12px; flex: none; }
+.entries > .own-row { border-radius: 14px; }
+.entries > .own-row:has(> [aria-pressed='true']) { background: var(--well); }
+.layout .list :where(.row, .button):focus-visible { outline-offset: -3px; }
+.layout .entries > .note { margin: 2px 14px 14px; }
+.layout .own-row > .more { position: absolute; top: 50%; right: 6px; width: 34px; translate: 0 -50%; }
+.layout .own-row > .row[aria-pressed='true'] + .more, .layout .naming { color: var(--ink); }
+.layout .own-row .name-field { height: 34px; margin-right: 12px; font-size: 18px; }
+.row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row small { overflow: hidden; margin-left: 12px; font-size: 14px; font-weight: 550; font-stretch: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.lamps .own-row > button:first-child { width: 100%; padding-right: 40px; }
+.lamps .own-row > button[aria-pressed='true'] + .more { color: var(--field); }
+.lamps .own-row > .row { min-height: 52px; padding: 0 8px; }
+.saves .removed { position: absolute; bottom: 60px; left: 50%; margin: 0; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--well); translate: -50% 0; }
+
+/* ── One thing at a time: keys, macros and the board ── */
+.pane { display: flex; flex-direction: column; gap: 22px; }
+.pane > * { flex: none; }
+.now { display: grid; justify-items: start; gap: 14px; padding: 0 14px; }
+.now > .steps, .now > form { width: 100%; }
+.now > p { margin: 0; font-weight: 600; }
+.now > p:first-child { display: grid; gap: 4px; }
+.now strong { font-size: 44px; font-weight: 900; font-stretch: 122%; letter-spacing: -0.02em; line-height: 1; overflow-wrap: anywhere; }
+.now .steps strong { font-size: inherit; font-stretch: 100%; letter-spacing: 0; line-height: inherit; }
+.now > p:first-child span { font-size: 19px; }
+.layout .pane .note { margin: 0 14px; }
+.layout .now .note { margin: 0; }
+.layout .button { border-radius: var(--round); }
+.layout :where(.pane, .entry-body) .button { padding: 0 12px; background: var(--well); }
+.layout :where(.pane, .entry-body) .button:is(.button-main, [data-on]):not(:disabled) { background: var(--ink); }
+.layout :where(.pane, .entry-body) .button-main[data-on] { background: #d3202f; }
+.layout .entry-body .button { background: color-mix(in oklab, var(--field) 50%, var(--well)); }
+.layout .pane .search { width: auto; margin: 0 14px; height: 40px; }
+.layout .pane .actions { padding: 2px 12px 14px; }
+.layout .pane .actions button { height: 36px; padding: 0 11px; background: color-mix(in oklab, var(--field) 55%, var(--well)); }
+.layout .pane .actions button:hover:not(:disabled, [aria-pressed='true']) { background: color-mix(in oklab, var(--well) 74%, var(--ink)); }
+.layout .pane .actions button[aria-pressed='true'] { background: var(--ink); }
+.typed { display: flex; gap: 6px; }
+.typed .field { flex: 1; }
+.layout .trigger { margin: 0; padding: 0 14px; overflow: visible; }
+.layout .trigger h2, .presses h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--soft); }
+.layout .trigger .pick { flex-wrap: wrap; }
+.layout .trigger .pick button { padding: 0 10px; }
+.layout .trigger .pick button[aria-pressed='true'], .layout .colours .pick button[aria-pressed='true'], .layout .chip { background: var(--ink); }
+.layout .put, .layout .repeat { flex-wrap: wrap; }
+.presses h2 { display: flex; justify-content: space-between; margin: 0 14px 6px; }
+.presses .row { min-height: 38px; font-size: 18px; }
+.press-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 2px 14px 14px; }
+.press-body label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.press-body .field { width: 76px; background: color-mix(in oklab, var(--field) 55%, var(--well)); }
+.board-settings { display: grid; gap: 34px; padding: 0 14px; }
+.layout .board-settings .note { margin: 10px 0 0; }
+.layout .colours { display: grid; grid-template: none / minmax(0, 1fr); gap: 30px; padding: 0 14px; }
+.layout .pane .welcome h2 { max-width: none; margin: 0; font-size: 32px; font-weight: 900; font-stretch: 116%; line-height: 1.08; }
+.layout .colours .own-tabs { flex-direction: column; align-items: stretch; }
+.layout .colours .own-tabs button[aria-pressed] { justify-content: flex-start; }
+.pane[data-view='log'] > .button { align-self: flex-start; margin: 0 14px; }
+.layout .log { padding: 0 14px; overflow: visible; }
+.layout .log li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 6px 0; }
+
+/* Colour match */
+.matching .panel { display: grid; grid-template-rows: none; gap: 24px; padding: 0 14px; }
+.matching .panel-head { flex-wrap: wrap; }
+.matching .panel-head > .pick { flex: 1 1 100%; flex-wrap: wrap; padding: 0; background: none; }
+.matching .panel-head > .pick > button[aria-pressed='true'] { background: var(--ink); }
+.matching .match { grid-template: none / minmax(0, 1fr); gap: 20px; }
+.matching .match-side h2 { margin: 0 0 8px; font-size: 24px; }
+.matching .patches { height: 300px; }
+.matching .patches button { border-radius: 6px; }
+
+/* ── What some lights need besides ── */
+.paint-body, .live-body { display: grid; gap: 14px; align-content: start; }
+.layout .paint-tools { display: grid; gap: 10px; }
+.layout .paint-tools > div, .layout .paint-tools > div:first-child, .layout .paint-tools > div:last-child { position: static; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; background: none; translate: none; }
+.layout .paint-tools > div:first-child > button { width: 44px; height: 40px; }
+.layout .paint-tools button { justify-items: center; text-align: center; border-radius: 8px; }
+.layout .paint-tools > div:last-child button { padding: 0 9px; background: color-mix(in oklab, var(--field) 50%, var(--well)); }
+.layout .paint-tools button:hover { background: color-mix(in oklab, var(--well) 60%, var(--ink)); }
+.layout .paint-tools > div:first-child > button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+.layout .brush-size { display: flex; align-items: center; gap: 0; margin: 0 0 0 auto; padding: 0; border: 0; }
+.layout .live-body .note, .layout .entry-body > .note { margin: 0; }
+.live-body .field { width: 100%; background: color-mix(in oklab, var(--field) 50%, var(--well)); }
+.layout .entry-body > div:first-child:empty { display: none; }
+.layout .offer { flex-wrap: wrap; margin: 0; }
+@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .layout .coffee { right: auto; left: 236px; top: 24px; } }
+@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+  .lamps:has(.own-row), .lamps:has(> .add) { grid-auto-columns: auto; overflow-x: auto; scrollbar-width: none; }
+  .lamps button { white-space: nowrap; }
+}
+
+/* Menus open under their own button. */
+@supports (position-area: bottom) {
+  .layout .keyboard-menu:not(.item-menu) { inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-inline; margin: 8px 0; max-width: calc(100vw - 28px); }
+}
+.layout .row { min-width: 0; }
+.layout .own-row { grid-template-columns: minmax(0, 1fr); }
+.layout .pane .entries > .note { grid-column: 1 / -1; margin: 2px 14px 14px; }
+@media (max-width: 480px) {
+  .top { gap: 6px; }
+  .layout .top .history > button { width: 32px; }
+  .layout .top .keyboard-button { padding: 0 10px; }
+  .layout .top:has(.connect) .caps { display: none; }
+  .layout .top .connect { padding: 0 11px; font-stretch: 100%; }
+}
+
+/* ── Kinds of light for the keys ── */
+.frame .kinds { display: flex; flex: none; gap: 18px; padding: 0 14px 4px; }
+.kinds button { padding: 4px 0; font-size: 17px; font-weight: 750; color: var(--soft); }
+.kinds button:hover { color: var(--ink); }
+.kinds button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+@media (max-width: 760px) { .lamps[aria-label="Lights"] > .add { display: none; } }
+
+/* ── Choosing a keyboard ─────────────────────────────────────────────
+ * Everything else leaves, and the keyboard gets the room.
+ */
+.frame, .layout .saves { transition: opacity 0.25s; }
+.layout[data-picking] :is(.frame, .saves, .coffee) { opacity: 0; }
+.layout[data-picking] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 110px 6vw 210px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
+
+.picker { position: absolute; inset: 0; animation: picker-in 0.3s; }
+@keyframes picker-in { from { opacity: 0; } }
+.picker button { border: 0; background: none; color: inherit; }
+.pad { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+.pad:active { cursor: grabbing; }
+
+.names { position: absolute; top: 20px; left: 50%; display: flex; gap: 4px clamp(14px, 2vw, 30px); max-width: calc(100vw - 28px); padding-bottom: 8px; translate: -50%; overflow-x: auto; scrollbar-width: none; font-size: 26px; font-weight: 850; font-stretch: 112%; white-space: nowrap; }
+.names button { padding: 4px 0; color: var(--soft); }
+.names button:hover, .names button[aria-pressed='true'] { color: var(--ink); }
+.names button[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; }
+
+.under { position: absolute; inset: auto 0 78px; display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.pick-name { margin: 0; font-size: 26px; font-weight: 700; font-stretch: 108%; line-height: 1.15; }
+.coats { position: relative; display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 10px 28px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+.coats button { flex: none; width: 92px; padding: 0; transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.coats button[aria-pressed='true'] { width: 150px; }
+.coats .board-shape { width: 100%; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3)); }
+
+.ends { position: absolute; right: 28px; bottom: 18px; display: flex; gap: 8px; }
+.ends button { height: 40px; padding: 0 16px; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.ends .icon { display: grid; place-items: center; width: 40px; padding: 0; }
+.ends .done { background: var(--ink); color: var(--field); }
+
+@media (max-width: 760px) {
+  .names { left: 0; max-width: 100%; padding: 0 14px 8px; translate: none; font-size: 22px; }
+  .pick-name { font-size: 20px; }
+  .ends { right: 14px; bottom: 12px; gap: 6px; }
+}
+
+.ribbons .hex { background: color-mix(in oklab, var(--field) 50%, var(--well)); }

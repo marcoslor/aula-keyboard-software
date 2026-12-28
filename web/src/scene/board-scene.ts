@@ -16,7 +16,6 @@ import { Pace } from './pace';
 import { between, resample, rimOf, setMorph, type Rim } from './rim';
 import { CAP_Y, KEY, SMOKE, boardUniforms, groundShadowMaterial, lit, poolMaterial, shadowOf, spillMaterial, type CapUniforms } from './shading';
 
-export { slotSide } from './body';
 
 /** What the board turns to show. */
 export type View = 'light' | 'color' | 'work' | 'badge' | 'edge' | 'board';
@@ -37,6 +36,17 @@ const FRONT_POSES: Partial<Record<View, Pose>> = {
   color: whole(0, 0.98),
   work: whole(0, 0.98),
 };
+
+const AXES = ['yaw', 'pitch', 'x', 'z', 'near', 'aside', 'drop'] as const;
+const STILL = { aside: 0, drop: 0 };
+/** How far to either side of a strip counts as near it, in keys. */
+const NEARBY = 4;
+/** With no more than this to the right of a strip, all of that is in view, clear of what's beside the board. */
+const BESIDE = 8;
+/** Whether more is to the right of its strip than fits up close. */
+export const runsOn = ({ slot, badge, width }: Model): boolean => !badge && !!slot && width - slot.x >= BESIDE;
+/** How far the board may turn its side to show the lights in it. */
+const SIDEWAYS = [0.95, 1.02, 1.08, 1.15, 1.22, 1.3];
 
 /** The board turns about this point. */
 const MIDDLE = new THREE.Vector3(0, -0.2, 0);
@@ -70,7 +80,16 @@ export interface SceneState {
   /** 0–1: how strongly each LED also tints its own cap, for reading colours. */
   tint: number;
   /** Space to leave around the board, in CSS pixels. */
-  insets: { top: number; right: number; bottom: number; left: number };
+  insets: Insets;
+  /** Up close to a strip it has all of this. Without it, the insets hold there too. */
+  free?: Insets;
+}
+
+interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
 }
 
 export interface SceneEvents {
@@ -84,8 +103,6 @@ export interface SceneEvents {
   /** While nothing is edited: the pointer is on another light, in CSS pixels from the canvas corner. */
   onPartHover(part: Part | null, at: [number, number]): void;
   onPart(part: Part): void;
-  /** Where the strip in view is now, each time the picture changes. */
-  onAnchor(at: [number, number]): void;
 }
 
 /** What lights up on its own. */
@@ -320,8 +337,11 @@ export class BoardScene {
 
   private state: SceneState | null = null;
   private font = 'sans-serif';
-  private pose: Pose = { ...POSES.light };
-  private velocity: Pose = { yaw: 0, pitch: 0, x: 0, z: 0, near: 0 };
+  private pose: Required<Pose> = { ...STILL, ...POSES.light };
+  private velocity: Required<Pose> = { yaw: 0, pitch: 0, x: 0, z: 0, near: 0, aside: 0, drop: 0 };
+  /** The last view that was made to fit, and what for. */
+  private framing: { key: string; pose: Required<Pose> } | null = null;
+  private toward: { view: View; part: number } | null = null;
   /** How far a hand has leaned the board from its view, and how fast it moves. */
   private lean = { yaw: 0, pitch: 0 };
   private swing = { yaw: 0, pitch: 0 };
@@ -513,9 +533,74 @@ export class BoardScene {
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  private poseOf({ view, colorway }: SceneState): Pose {
-    if (view === 'badge' || view === 'edge') return this.body.places[view].pose;
-    return (colorway.frontPrint && FRONT_POSES[view]) || POSES[view];
+  /** Goes part of the way to another view, following a hand. Null goes back. */
+  lead(view: View | null, part = 0): void {
+    this.toward = view && { view, part };
+    this.redraw();
+  }
+
+  private poseOf({ view, colorway, free }: Pick<SceneState, 'view' | 'colorway' | 'free'>): Required<Pose> {
+    if (view === 'badge' || view === 'edge') return { ...(free ? this.framed(view, free) : { ...STILL, ...this.body.places[view].pose }) };
+    return { ...STILL, ...((colorway.frontPrint && FRONT_POSES[view]) || POSES[view]) };
+  }
+
+  /**
+   * Up close to a strip, as large as the free space allows and in the middle of
+   * it. Side lights have the whole board in view, turned until they are longest.
+   * Around another strip it's what's near, and the rest goes on out of view.
+   */
+  private framed(id: StripId, free: Insets): Required<Pose> {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const { body, stance } = this;
+    const { insets } = this.state!;
+    const key = [id, body.model.id, w, h, stance.far, ...Object.values(free), ...Object.values(insets)].join();
+    if (this.framing?.key === key) return this.framing.pose;
+
+    const { pose, at } = body.places[id];
+    const base = { ...STILL, ...pose };
+    const [roomW, roomH] = [w - free.left - free.right, h - free.top - free.bottom];
+    if (!w || roomW < 60 || roomH < 60) return base;
+    const { x0, x1, z0, z1 } = stance.foot;
+    const sides = id === 'edge' && hasBars(body.model);
+    const [from, to] = sides ? [x0, x1] : [Math.max(x0, at.x - NEARBY), x1 - at.x < BESIDE ? x1 : at.x + NEARBY];
+    const focal = (h - UNDER) / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const middle = new THREE.Vector3(pose.x, 0, pose.z).add(MIDDLE);
+    const c = new THREE.Vector3();
+
+    const spread = (yaw: number, near: number, points: readonly (readonly [number, number, number])[]) => {
+      const { toward, sideways, upward } = view(yaw, pose.pitch);
+      const box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      for (const [x, y, z] of points) {
+        c.set(x, y, z).sub(middle);
+        const size = focal / Math.max(0.5, stance.far * near - c.dot(toward));
+        const [px, py] = [c.dot(sideways) * size, -c.dot(upward) * size];
+        Object.assign(box, { l: Math.min(box.l, px), r: Math.max(box.r, px), t: Math.min(box.t, py), b: Math.max(box.b, py) });
+      }
+      return box;
+    };
+    const corners = [from, to].flatMap((x) => [-1.1, 0.5].flatMap((y) => [z0, z1].map((z) => [x, y, z] as const)));
+    const strip = [z0, z1].map((z) => [x1, -0.7, z] as const);
+
+    let best = { long: -1, yaw: base.yaw, near: base.near };
+    for (const yaw of sides ? SIDEWAYS : [base.yaw]) {
+      // Closer and closer, for as long as it fits.
+      let [close, far] = [0.12, 1.6];
+      for (let i = 0; i < 18; i++) {
+        const near = (close + far) / 2;
+        const { l, r, t, b } = spread(yaw, near, corners);
+        if (r - l > roomW * 0.96 || b - t > roomH * 0.9) close = near;
+        else far = near;
+      }
+      const { l, r } = spread(yaw, far, strip);
+      if (r - l > best.long) best = { long: r - l, yaw, near: far };
+    }
+    const { l, r, t, b } = spread(best.yaw, best.near, corners);
+    // From where the insets put it to the middle of the free space.
+    const aside = (free.left - free.right - insets.left + insets.right) / 2 - (l + r) / 2;
+    const drop = (free.top - free.bottom - insets.top + insets.bottom) / 2 - (t + b) / 2;
+    const found = { ...base, yaw: best.yaw, near: best.near, aside: aside / h, drop: drop / h };
+    this.framing = { key, pose: found };
+    return found;
   }
 
   /** A point just over the back edge of a key, in CSS pixels. */
@@ -902,8 +987,6 @@ export class BoardScene {
     this.dirty = this.stripsDue = false;
     this.drawnAt = now;
     this.renderer.render(this.scene, this.camera);
-    const { view: at } = this.state!;
-    if (at === 'badge' || at === 'edge') this.events.onAnchor(this.onScreen(this.body.places[at].end));
   }
 
   /** Whether the lights go on changing by themselves. */
@@ -1105,10 +1188,14 @@ export class BoardScene {
   private stepCamera(dt: number): boolean {
     const state = this.state!;
     const target = this.poseOf(state);
+    if (this.toward) {
+      const next = this.poseOf({ ...state, view: this.toward.view });
+      for (const axis of AXES) target[axis] = mix(target[axis], next[axis], this.toward.part);
+    }
     let moving = false;
 
     // Sprung, so the board arrives with a little weight behind it.
-    for (const axis of ['yaw', 'pitch', 'x', 'z', 'near'] as const) {
+    for (const axis of AXES) {
       const off = target[axis] - this.pose[axis];
       if (this.calm || rested(off, this.velocity[axis])) {
         this.pose[axis] = target[axis];
@@ -1161,7 +1248,7 @@ export class BoardScene {
     cam.position.copy(at).addScaledVector(facing.toward, this.stance.far * this.pose.near);
     cam.lookAt(at);
     // Slides the picture, not the camera, so the board stays centred in the free space.
-    cam.setViewOffset(w, h, (right - left) / 2, (bottom - top) / 2, w, h);
+    cam.setViewOffset(w, h, (right - left) / 2 - this.pose.aside * h, (bottom - top) / 2 - this.pose.drop * h, w, h);
     cam.updateMatrixWorld();
   }
 

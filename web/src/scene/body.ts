@@ -21,6 +21,9 @@ export interface Pose {
   z: number;
   /** Distance, as a share of the one that shows the whole board. */
   near: number;
+  /** Moves the picture right and down, as a share of its height. */
+  aside?: number;
+  drop?: number;
 }
 
 /** Slots for LEDs and keys in every texture. */
@@ -30,42 +33,34 @@ const REACH = 3.6;
 const SLOT_W = 0.095;
 /** Where the receiver sticks out of the back. */
 const RECEIVER: Partial<Record<Model['id'], number>> = { f99: 5.45, f99pro: 5.05, f108: 3.1, f65: 2.35, f65pro: 3.9 };
-/** Words about a slot stand on whichever side of the board is nearer. */
-export const slotSide = ({ slot, width }: Model): 'left' | 'right' => (slot && slot.x < width / 2 ? 'left' : 'right');
 
 /** Where one of its light strips is. All in key units from the middle of the board. */
 interface StripPlace {
   pose: Pose;
   /** Its middle. */
   at: THREE.Vector3;
-  /** Where a line to it starts: its end nearest the open space. */
-  end: THREE.Vector3;
 }
 
 /** The strips of a keyboard. Those it doesn't have get a place too, which nothing looks at. */
 function stripPlaces(model: Model, shape: CaseShape, bar: Bar): Record<StripId, StripPlace> {
   const { width, height, slot } = model;
-  const nowhere: StripPlace = { pose: { yaw: 0, pitch: 1.2, x: 0, z: 0, near: 1 }, at: new THREE.Vector3(), end: new THREE.Vector3() };
+  const nowhere: StripPlace = { pose: { yaw: 0, pitch: 1.2, x: 0, z: 0, near: 1 }, at: new THREE.Vector3() };
   const inSlot = (): StripPlace => {
     const at = new THREE.Vector3(slot!.x - width / 2, 0, slot!.y - height / 2);
-    const side = slotSide(model) === 'left' ? -1 : 1;
-    // The line runs over bare case: behind the keys, or between two rows of them.
-    const over = slot!.y < 1 ? slot!.y - slot!.h / 2 : 1.18;
     return {
-      pose: { yaw: 0, pitch: 1.2, x: at.x + (side < 0 ? 0.2 : 1.2), z: at.z + 0.4, near: 0.42 * (18.25 / Math.max(18.25, width)) },
+      pose: { yaw: 0, pitch: 1.2, x: at.x + (slot!.x < width / 2 ? 0.2 : 1.2), z: at.z + 0.4, near: 0.42 * (18.25 / Math.max(18.25, width)) },
       at,
-      end: new THREE.Vector3(at.x + side * SLOT_W * 0.6, 0, over - height / 2),
     };
   };
   const inBadge = (): StripPlace => {
     const at = new THREE.Vector3(model.badge!.x + 1.5 - width / 2, 0, model.badge!.y + BADGE.h / 2 - height / 2);
-    return { pose: { yaw: 0, pitch: 1.2, x: at.x, z: model.badge!.y - 0.05 - height / 2, near: 0.4 * (18.25 / width) }, at, end: at.clone().add(new THREE.Vector3(1.1, 0, -0.107)) };
+    return { pose: { yaw: 0, pitch: 1.2, x: at.x, z: model.badge!.y - 0.05 - height / 2, near: 0.4 * (18.25 / width) }, at };
   };
   const inSides = (): StripPlace => {
     const z = (bar.front + bar.back) / 2;
     const at = new THREE.Vector3(shape.x1 - width / 2, bar.at + bar.slope * z, z - height / 2);
     // The light bars are low in the sides, so this looks from low down. Of the two, it shows the right one.
-    return { pose: { yaw: 1.08, pitch: 0.2, x: shape.x1 - width / 2 - 2.35, z: 0.5, near: 0.56 * (18.25 / Math.max(16, width)) }, at, end: at.clone().add(new THREE.Vector3(0, -0.02, -1.2)) };
+    return { pose: { yaw: 1.08, pitch: 0.2, x: shape.x1 - width / 2 - 2.35, z: 0.5, near: 0.56 * (18.25 / Math.max(16, width)) }, at };
   };
   return {
     badge: model.badge ? inBadge() : model.strips.badge ? inSlot() : nowhere,

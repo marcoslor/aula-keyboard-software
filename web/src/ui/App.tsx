@@ -1,63 +1,91 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { LAYERS, describe } from '@/lib/actions';
 import { COLORWAYS } from '@/lib/colorways';
-import { effectInfo } from '@/lib/effects';
-import { MODELS, type Model } from '@/lib/models';
-import { slotSide } from '@/scene/board-scene';
-import { EFFECT_PER_KEY, type Macro, type RGB } from '@/lib/hid/protocol';
-import { showName } from '@/lib/shows';
-import { lookOf, type Draft } from '@/state/draft';
-import { MODES, isPainting, lookName, useStore, type Mode } from '@/state/store';
-import { Board, keyName } from './Board';
-import { BoardPanel } from './BoardPanel';
-import { rgbToHex } from './color';
+import { MODELS } from '@/lib/models';
+import { runsOn } from '@/scene/board-scene';
+import { isDim, useStore } from '@/state/store';
+import { Board } from './Board';
+import { hexToRgb, mix, rgbToHex } from './color';
 import { Coffee } from './Coffee';
 import { HistoryMenu } from './HistoryMenu';
-import { useNarrow } from './hooks';
-import { KeyboardMenu } from './KeyboardMenu';
-import { KeysPanel } from './KeysPanel';
-import { LightPanel } from './LightPanel';
-import { MATCH_STEPS, MatchPanel } from './MatchPanel';
-import { MacrosPanel } from './MacrosPanel';
+import { KeyboardButton } from './KeyboardButton';
 import { Mini } from './Mini';
-import { PaintTools } from './PaintTools';
-import { SaveBar } from './SaveBar';
+import { RemovedNote } from './Owned';
 import { ProfileMenu } from './ProfileMenu';
-import { StripStage } from './StripStage';
-import { useScenes } from './scenes';
+import { SaveBar } from './SaveBar';
 import { useSession } from './session';
+import { fadeAcross, fadeDown, fadeUp } from './dither';
+import { List } from './List';
+import { KeyboardPicker } from './KeyboardPicker';
+import { openPicker, usePicking } from './picking';
+import { Room, type Box } from './Room';
 
-const PANELS: Record<Mode, () => React.ReactNode> = {
-  light: LightPanel,
-  keys: KeysPanel,
-  macros: MacrosPanel,
-  board: BoardPanel,
+const blend = (a: string, b: string, t: number) => rgbToHex(mix(hexToRgb(a)!, hexToRgb(b)!, t));
+/** How bright a colour looks, 0–1, as the accessibility guidelines count it. */
+const shine = (hex: string) => {
+  const [r, g, b] = hexToRgb(hex)!.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+const contrast = (a: string, b: string) => {
+  const [x, y] = [shine(a), shine(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** Ink that steps back, but only as far as it can still be read on every colour. */
+function softer({ ink, field, well }: { ink: string; field: string; well: string }): string {
+  for (let t = 0.6; t < 1; t += 0.04) {
+    const soft = blend(field, ink, t);
+    if (contrast(soft, field) >= 4.6 && contrast(soft, well) >= 4.6) return soft;
+  }
+  return ink;
+}
+/** The room's shades from dark to light, none so close to the ink that words on it are lost. */
+function shades({ field, well, ghost, ink }: Record<'field' | 'well' | 'ghost' | 'ink', string>, cap: string): string[] {
+  const lighter = shine(ink) < shine(field);
+  // Some rooms have ghosts in ink. As light, that would be a hole.
+  const glow = lighter === shine(ghost) >= shine(field) || !lighter ? ghost : blend(well, '#ffffff', 0.55);
+  const readable = (color: string, least: number) => {
+    for (let t = 1; t > 0; t -= 0.05) {
+      const c = blend(well, color, t);
+      if (contrast(c, ink) >= least) return c;
+    }
+    return well;
+  };
+  const last = lighter && shine(cap) < shine(glow) ? blend(glow, '#ffffff', 0.6) : cap;
+  return [field, well, readable(glow, 3.6), readable(blend(glow, last, 0.4), 3.2), readable(last, 3)];
+}
+const MASKS = { '--fade-down': fadeDown, '--fade-up': fadeUp, '--fade-across': fadeAcross };
 
 export function App() {
-  const { mode, zone, colorway, room, matching, model, saving } = useStore();
-  const painting = useStore(isPainting);
-  const stage = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 1280, h: 560 });
-  const narrow = useNarrow();
-
-  // Lighting reads best with the room lights off.
-  const dim = room === 'auto' ? mode === 'light' || matching !== null : room === 'dim';
-  const look = COLORWAYS[colorway][dim ? 'dim' : 'lit'];
-
-  const strip = mode === 'light' && !matching && !narrow && (zone === 'badge' || zone === 'edge') ? zone : null;
-
-  const side = slotSide(MODELS[model]);
-
+  const { mode, zone, model, colorway, saving } = useStore();
+  // Zoomed in on a strip at the left, the rest of the board goes on behind the list.
+  const over = mode === 'light' && (zone === 'badge' || zone === 'edge') && runsOn(MODELS[model]);
+  const stage = useRef<HTMLElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const free = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box>({ left: 230, right: 420, bottom: 60, top: 70 });
+  /** All there is between the names and the list, for when it's close. */
+  const [close, setClose] = useState<Box>();
+  const [tall, setTall] = useState(false);
   useSession();
 
+  // The stylesheet says where the keyboard goes, and the board follows.
   useEffect(() => {
-    const el = stage.current!;
-    const o = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-    o.observe(el);
-    return () => o.disconnect();
+    const measure = () => {
+      const s = stage.current!.getBoundingClientRect();
+      const within = (e: HTMLElement): Box => {
+        const b = e.getBoundingClientRect();
+        return { left: b.left - s.left, right: s.right - b.right, bottom: s.bottom - b.bottom, top: b.top - s.top };
+      };
+      setBox(within(slot.current!));
+      setClose(within(free.current!));
+      setTall(getComputedStyle(slot.current!).getPropertyValue('--tall').trim() === '1');
+    };
+    const size = new ResizeObserver(measure);
+    size.observe(stage.current!);
+    size.observe(slot.current!);
+    size.observe(free.current!);
+    return () => size.disconnect();
   }, []);
 
   // Nothing can be reached while it saves, and after that whatever was in use is again.
@@ -69,136 +97,41 @@ export function App() {
     };
   }, [saving]);
 
-  const insets = useMemo(() => {
-    if (narrow) return { top: 108, bottom: 10, left: 12, right: 12 };
-    const rim = Math.max(40, size.w * 0.07);
-    // Words stand beside a strip, so the board makes room.
-    return { top: 64 + Math.max(8, size.h * 0.16 - 42), bottom: 38, left: rim, right: rim, ...(strip && { [side === 'left' ? 'right' : 'left']: 20, [side]: Math.min(460, size.w * 0.32) }) };
-  }, [size, narrow, strip, side]);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty('--page', look.field);
-  }, [look]);
-
-  const Panel = matching ? MatchPanel : PANELS[mode];
-  const vars = Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])) as CSSProperties;
+  const dim = useStore(isDim);
+  const picking = usePicking((s) => s.before !== null);
+  const seen = COLORWAYS[colorway];
+  const look = seen[dim ? 'dim' : 'lit'];
+  useEffect(() => document.documentElement.style.setProperty('--page', look.field), [look]);
+  const { mod } = seen.caps;
+  const colors = useMemo(() => shades(look, mod.cap), [look, mod]);
+  const raised = useMemo(() => [colors[1], ...colors.slice(1)], [colors]);
 
   return (
-    <div className="app" data-dim={dim} data-slim={strip !== null || undefined} data-colorway={colorway} data-saving={saving || undefined} aria-busy={saving} style={vars}>
+    <div className="app layout" data-picking={picking || undefined} data-dim={dim} data-saving={saving || undefined} aria-busy={saving} style={{ ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`--${k}`, v])), ...MASKS, '--soft': softer(look), '--night': seen.dim.field } as CSSProperties}>
       <main className="stage" ref={stage}>
-        <Readout />
-        <Board dim={dim} insets={insets} />
-        <Header dim={dim} />
-        <div className="lock" inert={saving}>
-          {painting && !matching && !narrow && <PaintTools />}
-          {strip && <StripStage id={strip} side={side} />}
+        <Room colors={colors} board={box} tall={tall} />
+        <Board dim={dim} insets={box} free={close} />
+        <h1 className="sr-only">AULA keyboard software</h1>
+        <div className="frame" inert={saving || picking}>
+          <div className="veil" />
+          <div className="veil veil-list" data-on={over || undefined} />
+          <div className="slot" ref={slot} />
+          <div className="free" ref={free} />
+          <List colors={raised} stage={stage} />
+          <div className="top">
+            <HistoryMenu />
+            <ProfileMenu />
+            <KeyboardButton onOpen={openPicker} />
+          </div>
         </div>
-        <SaveBar />
+        {picking && <KeyboardPicker />}
+        <div className="saves" style={{ left: box.left, right: box.right }}>
+          <RemovedNote />
+          <SaveBar />
+        </div>
         <Coffee />
         <Mini />
       </main>
-      <div className="lock" inert={saving}>
-        <Panel key={matching ? 'match' : mode} />
-      </div>
     </div>
-  );
-}
-
-/** Small print doesn't work at this size, so long names fall back to the keycap label. */
-function shortest(code: number, macros: readonly Macro[], strips: Model['strips']): string {
-  if (!code) return '';
-  const { name, cap } = describe(code, macros, strips);
-  return name.length <= 16 ? name : cap;
-}
-
-/** What the lights add up to, while that's what is being chosen. */
-function useSceneName(draft: Draft): string | null {
-  const { mode, zone, scene } = useStore();
-  const { own, made } = useScenes();
-  if (mode !== 'light' || zone !== 'looks') return null;
-  const here = lookOf(draft);
-  const same = [...own, ...made].filter((s) => s.look === here);
-  return (same.find((s) => s.id === scene) ?? same[0])?.name ?? null;
-}
-
-/** The giant word behind the keyboard: whatever is being edited right now. */
-function Readout() {
-  const { mode, zone, draft: own, trying, tool, brush, brush2, selection, layer, macro, device, notice, matching, paints, calibrations, calibration, live, tryingLive, saving } = useStore();
-  const painting = useStore(isPainting);
-  const draft = trying ?? own;
-  const scene = useSceneName(draft);
-  const showing = trying ? null : (tryingLive ?? live);
-  const keys = [...selection];
-  let word = '';
-  let ink: RGB[] | null = null;
-  // Up close to a strip there's no room behind the board.
-  if (mode === 'light' && (zone === 'keys' || zone === 'paint' || zone === 'live' || zone === 'looks')) word = showing ? showName(showing.id) : scene ?? (draft.config.effect === EFFECT_PER_KEY ? 'Painted' : effectInfo(draft.config.effect).name);
-  if (painting) {
-    word = tool === 'eraser' ? 'Eraser' : rgbToHex(brush);
-    if (tool !== 'eraser') ink = [brush, tool === 'gradient' ? brush2 : brush];
-    if (tool === 'gradient') word = 'Gradient';
-  }
-  // Pictures of paint carry no name, so the one pointed at has it here.
-  if (mode === 'light' && zone === 'paint' && trying) {
-    word = lookName({ draft: trying, paints, calibrations, calibration });
-    ink = null;
-  }
-  if (mode === 'keys') {
-    word =
-      keys.length === 0
-        ? `${LAYERS[layer].name} layer`
-        : keys.length > 1
-          ? `${keys.length} keys`
-          : shortest(draft.layers[layer].get(keys[0]) ?? 0, draft.macros, MODELS[draft.model].strips) || keyName(draft.model, keys[0]);
-  }
-  if (mode === 'macros') word = draft.macros[macro]?.name || 'Macros';
-  if (mode === 'board') word = device.battery !== null ? `${device.battery}%` : MODELS[draft.model].name;
-
-  if (matching) {
-    word = MATCH_STEPS[matching.step].name;
-    ink = null;
-  }
-
-  if (notice?.kind === 'asleep') {
-    word = 'Asleep';
-    ink = null;
-  }
-
-  if (saving || notice?.kind === 'done') {
-    word = saving ? 'Saving' : 'Saved';
-    ink = null;
-  }
-
-  return (
-    <p className="readout" aria-hidden data-saving={saving || undefined} style={{ '--n': Math.max(5, word.length), '--progress': device.progress } as CSSProperties}>
-      <span
-        key={ink ? tool : word}
-        className={ink ? 'inked' : undefined}
-        style={ink ? { backgroundImage: `linear-gradient(90deg, ${ink.map(rgbToHex).join(', ')})` } : undefined}
-      >
-        {word}
-      </span>
-    </p>
-  );
-}
-
-function Header({ dim }: { dim: boolean }) {
-  const { mode, setMode, saving } = useStore();
-  return (
-    <header className="header" inert={saving}>
-      <h1 className="sr-only">AULA keyboard software</h1>
-      <nav className="tabs" aria-label="Sections">
-        {MODES.map((m) => (
-          <button key={m.id} type="button" aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>
-            {m.name}
-          </button>
-        ))}
-      </nav>
-      <div className="header-start">
-        <ProfileMenu />
-        <HistoryMenu />
-      </div>
-      <KeyboardMenu dim={dim} />
-    </header>
   );
 }

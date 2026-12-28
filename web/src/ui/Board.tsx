@@ -14,7 +14,6 @@ import { NO_KEYS, isPainting, useStore, type Mode, type Zone } from '@/state/sto
 import { useCalm } from './hooks';
 import { MATCH_STEPS, openStep } from './MatchPanel';
 import { paintKey, pickKey, underBrush } from './paint';
-import { anchorTo } from './anchor';
 import { layerLabels, lightingOf } from './selectors';
 import { useTone } from './tone';
 
@@ -35,6 +34,10 @@ const matchKeys = (model: Model, step: number): ReadonlySet<number> => {
 /** Keys in Paint take colour; in Keys and Macros they are selected. */
 const partOf = (zone: Zone): Part | null => (zone === 'paint' || zone === 'live' ? 'keys' : zone === 'looks' ? null : zone);
 const partName = (model: Model, part: Part) => (part === 'keys' ? 'Keys' : model.strips[part]);
+
+let shown: BoardScene | null = null;
+/** Goes part of the way to another view, for as long as a swipe lasts. It happens too often to go through React. */
+export const lead = (view: View | null, part?: number) => shown?.lead(view, part);
 
 /** A key picked up in Keys, and the one it's over. */
 let carried: { from: number; to: number | null } | null = null;
@@ -77,7 +80,6 @@ const events: Omit<SceneEvents, 'onHover' | 'onPartHover'> = {
     if (to !== null) s.edit((d) => swapKeys(d, s.layer, from, to));
     s.set({ trying: null, hinted: NO_KEYS, selection: new Set(to === null ? [] : [to]) });
   },
-  onAnchor: anchorTo,
   onPart(part) {
     const s = useStore.getState();
     // In Paint a click on a key means that key.
@@ -88,7 +90,7 @@ const events: Omit<SceneEvents, 'onHover' | 'onPartHover'> = {
 /** How long the page has to be out of sight for the board to give back its memory. */
 const AWAY_MS = 10_000;
 
-export function Board({ dim, insets }: { dim: boolean; insets: SceneState['insets'] }) {
+export function Board({ dim, insets, free }: { dim: boolean; insets: SceneState['insets']; free?: SceneState['free'] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<BoardScene | null>(null);
   const calm = useCalm();
@@ -133,7 +135,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       },
       calm,
     );
-    scene.current = s;
+    scene.current = shown = s;
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font-archivo');
     document.fonts.load(`800 40px ${font}`).then(() => scene.current === s && s.setFont(font));
 
@@ -172,7 +174,7 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       window.removeEventListener('pointerover', locks);
       document.removeEventListener('visibilitychange', seen);
       clearTimeout(leaving);
-      scene.current = null;
+      scene.current = shown = null;
       s.dispose();
     };
   }, [calm]);
@@ -199,8 +201,9 @@ export function Board({ dim, insets }: { dim: boolean; insets: SceneState['inset
       // Front legends show the colour themselves. Blank or opaque tops need the cap to.
       tint: !painting ? 0 : COLORWAYS[colorway].frontPrint ? 0.25 : 0.75,
       insets: { ...insets, bottom: insets.bottom + UNDER },
+      free: free && { ...free, bottom: free.bottom + UNDER },
     });
-  }, [colorway, dim, mode, view, lighting, show, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, calm, painting, gauge, device.battery, device.progress, saving, cheers, notice, model]);
+  }, [colorway, dim, mode, view, lighting, show, tone, testing, draft, selection, hinted, brushed, compared, asleep, labels, insets, free, calm, painting, gauge, device.battery, device.progress, saving, cheers, notice, model]);
 
   // The cap says what the key does. When that isn't its own name, this adds which key it is.
   const label = hover && labels?.get(hover.key);

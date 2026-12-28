@@ -951,6 +951,9 @@ export const useStore = create<State & Actions>()(
 export const isPainting = (s: Pick<State, 'mode' | 'zone' | 'draft' | 'live'>): boolean =>
   s.mode === 'light' && s.zone === 'paint' && !s.live && s.draft.config.effect === EFFECT_PER_KEY;
 
+/** Lighting reads best with the room lights off. */
+export const isDim = ({ room, mode, matching }: Pick<State, 'room' | 'mode' | 'matching'>): boolean => (room === 'auto' ? mode === 'light' || matching !== null : room === 'dim');
+
 /** Choosing a light means wanting to see it, so one that was turned all the way down comes back up. */
 export const shining = (s: Strip): Strip => (s.mode && !s.brightness ? { ...s, brightness: LEVELS - 1 } : s);
 

@@ -10,7 +10,7 @@ Works with the F65, F65 Pro, F75, F87, F87 Pro, F99, F99 Pro and F108. [See what
 
 <a href="https://buymeacoffee.com/marcoslor"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 
-<img src="docs/screenshots/light.png" width="900" alt="AULA keyboard software: a 3D keyboard running the Blossom effect, with every effect to choose from below it">
+<img src="docs/screenshots/light.png" width="900" alt="AULA keyboard software: a 3D keyboard running the Blossom effect, with every effect to choose from beside it">
 
 </div>
 
@@ -33,9 +33,9 @@ Works with the F65, F65 Pro, F75, F87, F87 Pro, F99, F99 Pro and F108. [See what
 | **Keys** | **Macros** |
 | <img src="docs/screenshots/keys.png" alt="Changing what keys do while Fn is held"> | <img src="docs/screenshots/macros.png" alt="A macro that types Hello, one bar for each press"> |
 
-Pick your keyboard and its colour, and the 3D one looks like yours. This is a Sea Salt Blue F75:
+Press the keyboard's name to pick yours and its colour, and the 3D one looks like it. Swipe sideways for the colour, up or down for the model. This is a Sea Salt Blue F75:
 
-<img src="docs/screenshots/f75-lit.png" width="900" alt="A Sea Salt Blue F75 in 3D, with its knob and light strip">
+<img src="docs/screenshots/picker.png" width="900" alt="Choosing a keyboard: a Sea Salt Blue F75 in 3D, with the other models above it and its other colours below">
 
 ## Get started
 

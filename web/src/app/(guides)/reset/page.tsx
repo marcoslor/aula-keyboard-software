@@ -18,7 +18,7 @@ export default function Page() {
       <h2>What it changes</h2>
       <p>
         A reset puts the lights, keys and settings back to how they came. To keep yours, <Link href="/">open the app</Link> first and connect the keyboard. Then
-        choose Profile, Manage profiles, Export to a file. It has your macros too, and you can load it again afterwards.
+        choose Profile, Manage profiles, Export this keyboard. It has your macros too, and you can load it again afterwards.
       </p>
 
       <h2>Before you reset</h2>
