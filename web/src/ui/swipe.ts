@@ -5,7 +5,7 @@
  */
 
 /** How far to swipe for a step, in pixels. */
-export const STEP = 60;
+const STEP = 60;
 /** Nothing for this long, and whatever comes next is a new swipe. */
 export const REST = 130;
 /** A swipe can waver at the start, so it isn't taken for two. */

@@ -1,13 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { editConfig, loadDraft, saveDraft } from '@/state/draft';
-import { factoryReset, useStore, type BoardView } from '@/state/store';
-import { Button, Pick } from './controls';
-import { Level } from './Level';
-import { OwnTabs, RemovedNote } from './Owned';
-import { ScenePreview } from './Preview';
-import { NewTile, OwnTile } from './Tile';
+import { useEffect, useRef, useState } from 'react';
+import { loadDraft, saveDraft } from '@/state/draft';
+import { useStore, type BoardView } from '@/state/store';
+import { Button } from './controls';
+import { OwnTabs } from './Owned';
 import { readable } from './wire';
 
 /** The OEM app's presets, in seconds. */
@@ -21,59 +18,7 @@ export const VIEWS = [
   { id: 'log', name: 'USB log' },
 ] as const satisfies readonly { id: BoardView; name: string }[];
 
-export function BoardPanel() {
-  const { boardView: view, set } = useStore();
-  return (
-    <div className="panel">
-      <div className="panel-head">
-        <Pick label="Board" value={view} options={VIEWS} onChange={(boardView) => set({ boardView })} />
-        {view === 'log' && <CopyLog />}
-        <RemovedNote />
-      </div>
-      {view === 'settings' ? <Settings /> : view === 'colours' ? <Colours /> : view === 'setups' ? <Profiles /> : <Log />}
-    </div>
-  );
-}
-
 export const DEBOUNCE = [1, 2, 3, 4, 5];
-
-function Settings() {
-  const { draft, edit, endStroke, device } = useStore();
-  const { sleep, debounce } = draft.config;
-  const steps = SLEEP.includes(sleep) ? SLEEP : [...SLEEP.slice(0, -1), sleep, 0].sort((a, b) => (a || 1e9) - (b || 1e9));
-
-  return (
-    <div className="settings">
-      <section>
-        <Level
-          big
-          label="Sleep after"
-          names={steps.map(sleepName)}
-          value={steps.indexOf(sleep)}
-          onChange={(i) => edit((d) => editConfig(d, (c) => (c.sleep = steps[i])), 'sleep')}
-          onDone={endStroke}
-        />
-      </section>
-      <section>
-        <Level
-          big
-          label="Debounce"
-          names={DEBOUNCE.map((ms) => `${ms} ms`)}
-          value={DEBOUNCE.indexOf(debounce)}
-          onChange={(i) => edit((d) => editConfig(d, (c) => (c.debounce = DEBOUNCE[i])), 'debounce')}
-          onDone={endStroke}
-        />
-        <p className="note">Raise it if a key types twice.</p>
-      </section>
-      <section>
-        <h2>Factory settings</h2>
-        <Button onClick={() => edit(factoryReset)}>Go back to factory settings</Button>
-        <p className="note">Lighting, keys and settings. Your macros stay, and nothing reaches the keyboard until you save.</p>
-        {device.unread.length > 0 && <p className="note">The keyboard didn’t report its {device.unread.join(', ')}. You’re seeing what this browser last wrote.</p>}
-      </section>
-    </div>
-  );
-}
 
 /** One match for each set of switches, because the housings and caps change the light. */
 export function Colours() {
@@ -137,55 +82,6 @@ export async function importProfile(file: File): Promise<void> {
     const text = err instanceof SyntaxError ? 'That file isn’t valid JSON.' : (err as Error).message;
     set({ notice: { kind: 'error', text } });
   }
-}
-
-function Profiles() {
-  const { profiles, saveProfile, useProfile: take, renameProfile, deleteProfile, draft } = useStore();
-  const file = useRef<HTMLInputElement>(null);
-  const [fresh, setFresh] = useState<string | null>(null);
-  const all = useMemo(() => profiles.map((p) => ({ ...p, draft: loadDraft(p.data) })), [profiles]);
-
-  return (
-    <div className="tiles-big tiles-wide scroll" role="group" aria-label="Profiles">
-      <NewTile onClick={() => setFresh(saveProfile())}>{all.length ? 'New' : 'Save this keyboard'}</NewTile>
-      <NewTile icon="import" onClick={() => file.current?.click()}>
-        Import a file
-      </NewTile>
-      <NewTile icon="export" onClick={() => download(profiles.find((p) => p.id === draft.setup)?.name ?? '', saveDraft(draft))}>
-        Export to a file
-      </NewTile>
-      {all.map((p, i) => {
-        const on = p.id === draft.setup;
-        return (
-          <OwnTile
-            key={p.id}
-            name={p.name || 'Unnamed'}
-            fresh={p.id === fresh}
-            on={on}
-            // The one in use is what's here, saved or not.
-            items={[{ name: 'Export to a file', icon: 'export', onClick: () => download(p.name, on ? saveDraft(draft) : p.data) }]}
-            onName={(n) => renameProfile(p.id, n)}
-            onDelete={() => (setFresh(null), deleteProfile(p.id))}
-            onClick={() => !on && take(p.id)}
-          >
-            <ScenePreview draft={p.draft} seed={i + 80} />
-          </OwnTile>
-        );
-      })}
-      {!all.length && <p className="lead">Lighting, keys, macros and settings under one name, to switch between from any screen.</p>}
-      <input
-        ref={file}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) await importProfile(f);
-        }}
-      />
-    </div>
-  );
 }
 
 const ARROW = { tx: '→', rx: '←', note: '' };

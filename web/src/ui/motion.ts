@@ -2,7 +2,7 @@
 
 export const pointer = { x: 0, y: 0, over: false, down: false };
 
-export interface Ring {
+interface Ring {
   x: number;
   y: number;
   /** When it started, as in `performance.now()`. */
@@ -11,7 +11,7 @@ export interface Ring {
 }
 /** As many as the shader has room for. */
 export const RINGS = 5;
-export const RING_MS = 1500;
+const RING_MS = 1500;
 export const rings: Ring[] = [];
 
 /** Slow drifting needs no more, and it looks right on cells this size. */
@@ -22,7 +22,7 @@ const LIVELY_MS = 900;
 const all = new Set<(now: number, dt: number) => void>();
 let [frame, last, until] = [0, 0, 0];
 
-export const stir = () => void (until = performance.now() + LIVELY_MS);
+const stir = () => void (until = performance.now() + LIVELY_MS);
 
 export function ring(x: number, y: number, force = 1): void {
   rings.push({ x, y, at: performance.now(), force });

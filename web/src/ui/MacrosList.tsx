@@ -1,18 +1,94 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { parseMacroCode, type LayerId } from '@/lib/actions';
-import { MACRO_MAX_SIZE, MACRO_NAME_CHARS, macrosSize, type Macro, type MacroEvent } from '@/lib/hid/protocol';
+import { LAYERS, macroCode, parseMacroCode, type LayerId, type MacroMode } from '@/lib/actions';
+import { MACRO_MAX_DELAY, MACRO_MAX_SIZE, clamp, MACRO_NAME_CHARS, macrosSize, type Macro, type MacroEvent } from '@/lib/hid/protocol';
 import { barsOf } from '@/lib/macro-bars';
 import { typeText } from '@/lib/macro-text';
-import type { Draft } from '@/state/draft';
+import type { ModelId } from '@/lib/models';
+import { assign, type Draft } from '@/state/draft';
 import { useStore } from '@/state/store';
-import { Button } from '@/ui/controls';
-import { Icon } from '@/ui/Icon';
-import { NEARLY_FULL, Trigger, Wait, nameOf, pair } from '@/ui/MacrosPanel';
-import { MenuButton } from '@/ui/Owned';
-import { useRecorder } from '@/ui/recorder';
+import { keyName } from './Board';
+import { Button, Pick } from './controls';
+import { Icon } from './Icon';
+import { MenuButton } from './Owned';
+import { useRecorder } from './recorder';
 import { OwnRow } from './Row';
+
+const pair = (type: 'key' | 'button', code: number): MacroEvent[] => [
+  { type, code, delay: 20 },
+  { type, code, release: true, delay: 20 },
+];
+
+/** Below this, how full the memory is doesn't matter to anyone. */
+const NEARLY_FULL = 0.75;
+
+function Wait({ label, value, onChange }: { label: string; value: number; onChange: (ms: number) => void }) {
+  return (
+    <label>
+      {label}
+      <input className="field" type="number" min={0} max={MACRO_MAX_DELAY} value={value} onChange={(e) => onChange(clamp(Number(e.target.value) || 0, 0, MACRO_MAX_DELAY))} />
+      ms
+    </label>
+  );
+}
+
+const REPEAT: { id: MacroMode; name: string; hint: string }[] = [
+  { id: 'count', name: 'Set times', hint: 'Plays, then stops' },
+  { id: 'hold', name: 'While held', hint: 'Repeats until you let go' },
+  { id: 'toggle', name: 'Until any key', hint: 'Repeats until you press any key' },
+];
+
+const nameOf = (model: ModelId, layer: LayerId, key: number) => (layer ? `${LAYERS[layer].name} + ${keyName(model, key)}` : keyName(model, key));
+
+/** Which keys play it, and for how long. */
+function Trigger({ id }: { id: number }) {
+  const { draft, selection, layer, set, edit } = useStore();
+  const keys = [...selection];
+  const places = draft.layers.flatMap((l, li) =>
+    [...l].flatMap(([key, code]) => {
+      const plays = parseMacroCode(code);
+      return plays?.macro === id ? [{ key, layer: li as LayerId, plays }] : [];
+    }),
+  );
+  // Keys that play it already know how often. Before there are any, it's kept here.
+  const [first, setFirst] = useState<{ mode: MacroMode; count: number }>({ mode: 'count', count: 1 });
+  const { mode, count } = places[0]?.plays ?? first;
+
+  const repeat = (next: { mode: MacroMode; count: number }) => {
+    setFirst(next);
+    if (!places.length) return;
+    const code = macroCode({ macro: id, ...next });
+    edit((d) => places.reduce<Draft>((all, p) => assign(all, p.layer, [p.key], code), d), `repeat-${id}`);
+  };
+
+  return (
+    <section className="trigger scroll" aria-label="Where it plays">
+      <div className="places">
+        <h2>Plays from</h2>
+        {places.map((p) => (
+          <button key={`${p.layer}-${p.key}`} type="button" className="chip" aria-label={`Take it off ${nameOf(draft.model, p.layer, p.key)}`} title="Take it off this key" onClick={() => edit((d) => assign(d, p.layer, [p.key], 'factory'))}>
+            {nameOf(draft.model, p.layer, p.key)}
+            <Icon name="close" size={14} />
+          </button>
+        ))}
+      </div>
+      <div className="put">
+        <Pick label="Layer" value={layer} options={LAYERS} onChange={(l) => set({ layer: l })} />
+        <Button main disabled={!keys.length} onClick={() => (edit((d) => assign(d, layer, keys, macroCode({ macro: id, mode, count }))), set({ selection: new Set() }))}>
+          {keys.length === 0 ? 'Pick a key' : keys.length === 1 ? `Put on ${nameOf(draft.model, layer, keys[0])}` : `Put on ${keys.length} keys`}
+        </Button>
+      </div>
+      <h2>Repeats</h2>
+      <div className="repeat">
+        <Pick label="Repeats" value={mode} options={REPEAT} onChange={(m) => repeat({ mode: m, count })} />
+        {mode === 'count' && (
+          <input className="field" aria-label="How many times" type="number" min={1} max={255} value={count} onChange={(e) => repeat({ mode, count: clamp(Number(e.target.value) || 1, 1, 255) })} />
+        )}
+      </div>
+    </section>
+  );
+}
 
 const change = (i: number, patch: Partial<Macro>, stroke?: string) => useStore.getState().edit((d) => ({ ...d, macros: d.macros.map((m, j) => (j === i ? { ...m, ...patch } : m)) }), stroke);
 function add(from?: Macro) {

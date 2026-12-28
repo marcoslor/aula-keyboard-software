@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { MODEL_LIST } from '@/lib/models';
 import { SITE } from '@/lib/site';
 import { App } from '@/ui/App';
+import './app.css';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 

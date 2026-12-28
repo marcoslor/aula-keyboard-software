@@ -6,13 +6,27 @@ import type { KeyCode } from '@/lib/hid/protocol';
 import { MODELS } from '@/lib/models';
 import { assign, editConfig, type Draft } from '@/state/draft';
 import { useStore } from '@/state/store';
-import { keyName } from '@/ui/Board';
-import { useKeyCapture } from '@/ui/capture';
-import { Button } from '@/ui/controls';
-import { Icon } from '@/ui/Icon';
-import { ActionButton, TAP, TAP_DEFAULT, TAP_TIMES } from '@/ui/KeysPanel';
+import { keyName } from './Board';
+import { useKeyCapture } from './capture';
+import { Button } from './controls';
+import { Icon } from './Icon';
 import { Steps } from './parts';
 import { Room } from './Room';
+import { useTry } from './trying';
+
+const TAP = 3;
+const TAP_DEFAULT = 200;
+const TAP_TIMES = [0, 100, 140, 200, 260, 300];
+
+/** Pointed at, it shows on the keys that are picked. */
+function ActionButton({ name, disabled, on, onClick, onTry }: { name: string; disabled: boolean; on: boolean; onClick: () => void; onTry: () => Draft }) {
+  const { stop, ...hover } = useTry(disabled ? undefined : onTry);
+  return (
+    <button type="button" disabled={disabled} aria-pressed={on} onClick={() => (stop(), onClick())} {...hover}>
+      {name}
+    </button>
+  );
+}
 
 /** Keys that don't do what they did out of the box. */
 function changedKeys(draft: Draft, layer: LayerId): number[] {

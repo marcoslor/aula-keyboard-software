@@ -67,9 +67,6 @@ button:disabled {
 }
 
 /* The strips' settings stand on the stage, so it takes nearly everything. */
-.app[data-slim] {
-  --panel: 72px;
-}
 
 .stage {
   position: relative;
@@ -125,33 +122,6 @@ button:disabled {
   opacity: 1;
 }
 
-.readout {
-  position: absolute;
-  inset: 0 0 auto;
-  margin: 0;
-  padding-top: 86px;
-  text-align: center;
-  color: var(--ghost);
-  font-size: min(24vh, calc((100vw - 5rem) / (var(--n) * 0.76)));
-  font-weight: 900;
-  font-stretch: 125%;
-  letter-spacing: -0.045em;
-  line-height: 0.86;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-}
-
-.readout span {
-  display: inline-block;
-  padding: 0 0.06em 0.1em;
-}
-
-.readout .inked {
-  background-clip: text;
-  color: transparent;
-}
-
 .key-tag {
   position: absolute;
   z-index: 1;
@@ -189,40 +159,6 @@ button:disabled {
 
 .header > * {
   pointer-events: auto;
-}
-
-.tabs {
-  display: flex;
-  grid-column: 2;
-  gap: 2px;
-}
-
-.tabs button {
-  height: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--round);
-  background: none;
-  font-size: 18px;
-  font-weight: 800;
-  font-stretch: 116%;
-}
-
-.tabs button:hover {
-  background: var(--well);
-}
-
-.tabs button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--field);
-}
-
-.header-start {
-  display: flex;
-  grid-row: 1;
-  grid-column: 1;
-  gap: 8px;
-  justify-self: start;
 }
 
 .profile .keyboard-button span {
@@ -491,66 +427,11 @@ button:disabled {
   width: 30px;
 }
 
-.keyboard-menu.board-menu {
-  width: min(640px, 100vw - 2 * var(--gutter));
-  max-height: calc(100dvh - 76px);
-  overflow: auto;
-}
-
-/* Which keyboard these colours are for, and the way back to the others. */
-.keyboard-menu .step-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 10px 8px;
-}
-
-.keyboard-menu .step-head button {
-  flex: none;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-left: -10px;
-  padding: 0;
-}
-
-.step-head h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 850;
-  font-stretch: 112%;
-  white-space: nowrap;
-}
-
-.step-head span {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Every keyboard at the same scale, so the difference in size shows. */
-.models,
-.colorways {
+.models {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
-}
-
-.keyboard-menu .colorways button {
-  height: auto;
-  padding: 8px;
-  border-radius: 10px;
-}
-
-.colorways .board-shape {
-  width: 100%;
-  transition: scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
-.colorways button:active .board-shape {
-  scale: 0.94;
 }
 
 .keyboard-menu .models button {
@@ -639,12 +520,6 @@ button:disabled {
 }
 
 /* The word fills up as it goes. */
-.readout[data-saving] span {
-  background: linear-gradient(90deg, var(--ink) 50%, var(--ghost) 50%) calc(100% - 100% * var(--progress)) 0 / 200% 100%;
-  background-clip: text;
-  color: transparent;
-  transition: background-position 0.35s ease-out;
-}
 
 .spinner {
   display: inline-flex;
@@ -946,7 +821,6 @@ button:disabled {
   color: var(--field);
 }
 
-
 .button {
   background: var(--well);
 }
@@ -1165,76 +1039,6 @@ button:disabled {
   background: none;
   color: var(--field);
   mix-blend-mode: normal;
-}
-
-/*
- * A strip's modes, standing in the open space beside it. Centred without a
- * transform, which would keep the letters from blending with the board.
- */
-.strip-stage {
-  position: absolute;
-  inset: 64px var(--gutter) 40px auto;
-  display: flex;
-  align-items: center;
-  width: min(400px, 29%);
-  pointer-events: none;
-}
-
-/* On the F75 the strip is at the left end of the board. */
-.strip-stage[data-side='left'] {
-  right: auto;
-  left: var(--gutter);
-}
-
-.strip-stage[data-side='left'] .words {
-  align-items: flex-end;
-}
-
-.strip-stage > * {
-  flex: 1;
-  min-width: 0;
-  pointer-events: auto;
-}
-
-.strip-stage .words {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.strip-stage .word span {
-  font-size: min(4.6vw, 8.4vh, 72px);
-  font-stretch: 120%;
-}
-
-.strip-stage .tune {
-  height: 190px;
-  margin-top: 22px;
-}
-
-.strip-stage .inks {
-  flex: none;
-  height: 66px;
-}
-
-.leader {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.leader path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-.leader circle {
-  fill: var(--field);
-  stroke: var(--ink);
-  stroke-width: 2.5;
 }
 
 /* ── A coffee ──────────────────────────────────────────────────────────── */
@@ -1620,78 +1424,11 @@ button:disabled {
   filter: blur(6px);
 }
 
-/* Pictures alone, edge to edge. A ring marks one, so nothing covers its colours. */
-.swatches {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(92px, 6.4vw), 1fr));
-  /* So the last row in view is cut off, and there's plainly more. */
-  grid-auto-rows: clamp(42px, 2.95vw, 60px);
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-  margin: -5px;
-  padding: 5px;
-}
-
-.tile[data-bare] {
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  background: none;
-}
-
-.tile[data-bare] canvas {
-  height: 100%;
-  padding: 0;
-  background: #000;
-  object-fit: contain;
-}
-
-.swatches .tile:hover {
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ink) 60%, var(--field));
-}
-
-.swatches .tile[data-on],
-.swatches .tile[aria-pressed='true'] {
-  box-shadow:
-    0 0 0 2px var(--field),
-    0 0 0 5px var(--ink);
-}
-
-.swatches .tile:focus-visible {
-  outline-offset: 5px;
-}
-
-.swatches .more,
-.swatches .more:hover {
-  right: 4px;
-  bottom: 4px;
-  width: 26px;
-  height: 18px;
-  background: #000c;
-  color: #fff;
-}
-
-/* Out of the picture's way until it's wanted. Touch has no pointing, so there it stays. */
-@media (hover: hover) {
-  .swatches .owned:not(:hover, :focus-within) .more:not(:has(+ :popover-open)) {
-    opacity: 0;
-  }
-}
-
-.swatches .name-field {
-  position: absolute;
-  inset: auto 4px 4px;
-  width: auto;
-}
-
 /*
  * Whole keyboards, big enough to see which lights they have. Everything shares
  * one column width, so people's own line up with the ready-made.
  */
-.scenes,
-.tiles-wide {
+.scenes {
   --cols: 8;
 }
 
@@ -1721,51 +1458,6 @@ button:disabled {
   --cols: calc(8 - var(--own));
 }
 
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.section-head h2 {
-  margin: 0;
-}
-
-.section-head .save-link {
-  flex: 0 1 auto;
-  overflow: hidden;
-  height: 24px;
-  min-width: 0;
-  padding: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tiles-big {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  min-height: 0;
-  margin: -4px;
-  padding: 4px;
-}
-
-.tiles-big .tile canvas {
-  flex: none;
-  height: auto;
-  padding: 3px 0 0;
-}
-
-.tiles-big .tile-new {
-  flex-direction: column;
-  min-height: 72px;
-}
-
 /* One sentence, large, where there would otherwise be nothing. */
 .lead {
   align-self: center;
@@ -1777,80 +1469,6 @@ button:disabled {
   text-wrap: balance;
 }
 
-.tiles-wide .lead {
-  grid-column: span 4;
-  margin-left: 16px;
-}
-
-.tile-new {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 0 8px;
-  border: 3px dotted color-mix(in oklab, var(--ink) 60%, var(--field));
-  border-radius: var(--round);
-  background: none;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.tile-new svg {
-  flex: none;
-}
-
-.tile-new:hover {
-  border-color: var(--ink);
-  background: var(--well);
-}
-
-/* What a light looks like, over its name. */
-.tile {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 3px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--well);
-  text-align: left;
-}
-
-.tile canvas {
-  flex: 1;
-  width: 100%;
-  height: 0;
-  min-height: 0;
-  padding: 3px;
-  object-fit: contain;
-}
-
-.tile > span {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  height: 24px;
-  padding: 0 6px;
-}
-
-.tile b {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile small {
-  flex: none;
-  font-size: 12px;
-  font-weight: 600;
-}
-
 /* ── What people made ──────────────────────────────────────────────────── */
 
 .owned {
@@ -1858,14 +1476,6 @@ button:disabled {
   display: grid;
   min-width: 0;
   min-height: 0;
-}
-
-.tiles-big :focus-visible {
-  outline-offset: 1px;
-}
-
-.owned .tile > span {
-  padding-right: 32px;
 }
 
 .more {
@@ -1879,13 +1489,6 @@ button:disabled {
   background: none;
 }
 
-.tile + .more {
-  position: absolute;
-  right: 2px;
-  bottom: 1px;
-}
-
-.tile[aria-pressed='true'] + .more,
 .tab-open {
   color: var(--field);
 }
@@ -1895,7 +1498,6 @@ button:disabled {
   background: color-mix(in oklab, currentColor 22%, transparent);
 }
 
-.tile[aria-pressed='true'] + .more:focus-visible,
 .tab-open :focus-visible {
   outline-color: var(--field);
   outline-offset: -3px;
@@ -1914,10 +1516,6 @@ button:disabled {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
-}
-
-.tile[data-on] .name-field {
-  box-shadow: none;
 }
 
 .tab {
@@ -2062,25 +1660,6 @@ button:disabled {
   color: var(--field);
 }
 
-.tile:hover {
-  background: color-mix(in oklab, var(--well) 74%, var(--ink));
-}
-
-.tile[data-on],
-.tile[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--field);
-}
-
-.tune {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  min-width: 0;
-  min-height: 0;
-}
-
 /* The small window on top of the others. */
 .mini {
   --round: 8px;
@@ -2118,31 +1697,6 @@ button:disabled {
 }
 
 /* What to know about it, and beside that what to do. */
-.live-foot {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px 24px;
-  width: 100%;
-}
-
-.live-foot .note {
-  flex: 1;
-  margin: 0;
-}
-
-.live-foot .buttons {
-  flex-wrap: nowrap;
-}
-
-.tune > .level {
-  width: 100%;
-}
-
-.tune > .spectrum {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-}
 
 .levels {
   display: grid;
@@ -2160,64 +1714,6 @@ button:disabled {
 
 .level strong {
   font-weight: 800;
-}
-
-.level[data-big] {
-  grid-template-columns: 1fr;
-  gap: 6px;
-}
-
-.level[data-big] strong {
-  margin-bottom: 8px;
-  font-size: 44px;
-  font-weight: 900;
-  font-stretch: 122%;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-.level[data-big] > span:first-child {
-  font-weight: 800;
-  font-stretch: 110%;
-}
-
-.level-track {
-  --knob: 22px;
-  position: relative;
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--knob);
-  padding: 0 calc(var(--knob) / 2 - 3px);
-}
-
-.level-track::before,
-.level-track::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--well);
-}
-
-.level-track::after {
-  width: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--at));
-  background: var(--ink);
-}
-
-.level-track i {
-  z-index: 1;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.level-track i[data-past] {
-  background: var(--field);
 }
 
 .level input {
@@ -2255,32 +1751,6 @@ button:disabled {
   background: conic-gradient(#f22, #fe0, #2f4, #0df, #34f, #f3c, #f22);
 }
 
-/* Fixed colours, with the chosen one underlined. */
-.inks {
-  display: flex;
-  flex: 1;
-  gap: 6px;
-  width: 100%;
-  min-height: 0;
-}
-
-.inks button {
-  position: relative;
-  flex: 1;
-  height: calc(100% - 22px);
-  border: 0;
-  border-radius: var(--round);
-}
-
-.inks button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: calc(100% + 8px) 0 auto;
-  height: 10px;
-  border-radius: 4px;
-  background: var(--ink);
-}
-
 /* ── Spectrum ──────────────────────────────────────────────────────────── */
 
 .spectrum {
@@ -2288,33 +1758,6 @@ button:disabled {
   grid-template-rows: minmax(0, 1fr) 36px;
   gap: 10px;
   min-width: 0;
-}
-
-.spectrum-field {
-  --edge: 16px;
-  --sixth: calc((100% - 2 * var(--edge)) / 6);
-  position: relative;
-  min-height: 56px;
-  border-radius: var(--round);
-  background:
-    linear-gradient(to bottom, transparent var(--edge), #fff calc(100% - var(--edge))),
-    linear-gradient(
-      to right,
-      #f00 var(--edge),
-      #ff0 calc(var(--edge) + var(--sixth)),
-      #0f0 calc(var(--edge) + 2 * var(--sixth)),
-      #0ff calc(var(--edge) + 3 * var(--sixth)),
-      #00f calc(var(--edge) + 4 * var(--sixth)),
-      #f0f calc(var(--edge) + 5 * var(--sixth)),
-      #f00 calc(100% - var(--edge))
-    );
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.spectrum-inside {
-  position: absolute;
-  inset: var(--edge);
 }
 
 .spectrum svg {
@@ -2327,53 +1770,6 @@ button:disabled {
 .spectrum line {
   stroke: var(--dark);
   stroke-width: 3;
-}
-
-.pin,
-.spot {
-  position: absolute;
-  left: calc(var(--x) * 100%);
-  top: calc(var(--y) * 100%);
-  translate: -50% -50%;
-  border-radius: 50%;
-}
-
-.spot {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--dark);
-  pointer-events: none;
-}
-
-.pin {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 2px solid var(--dark);
-  color: var(--dark);
-  font-size: 13px;
-  font-weight: 850;
-  line-height: 1;
-  cursor: grab;
-}
-
-.pin[aria-pressed='true'] {
-  z-index: 1;
-  width: 32px;
-  height: 32px;
-  border-width: 5px;
-  box-shadow: inset 0 0 0 2px #fff;
-}
-
-.pin:focus-visible {
-  outline-color: var(--dark);
-  outline-offset: 2px;
-}
-
-.spectrum-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .hex {
@@ -2579,74 +1975,6 @@ button:disabled {
   min-height: 0;
 }
 
-.assign-now {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 18px;
-}
-
-.assign-now strong {
-  font-size: 44px;
-  font-weight: 900;
-  font-stretch: 122%;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.assign-now span {
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.catalogue {
-  display: grid;
-  grid-template-rows: 36px minmax(0, 1fr);
-  gap: 10px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.chips {
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.chips button {
-  flex: none;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--round);
-  background: none;
-  font-weight: 650;
-}
-
-.chips button:hover {
-  background: var(--well);
-}
-
-.chips button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--field);
-}
-
-.action-group {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-}
-
-.action-group + .action-group {
-  margin-top: 12px;
-}
-
-.action-group h2 {
-  margin: 0;
-  padding: 6px 12px 0 0;
-  line-height: 20px;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -2672,10 +2000,6 @@ button:disabled {
   color: var(--field);
 }
 
-.catalogue[data-off] .actions button {
-  color: color-mix(in oklab, var(--ink) 72%, var(--well));
-}
-
 /* ── Macros ────────────────────────────────────────────────────────────── */
 
 .gauge {
@@ -2688,45 +2012,6 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr) 372px;
   gap: 36px;
   min-height: 0;
-}
-
-.macro-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.macro-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.macro-bar .button {
-  flex: none;
-}
-
-.macro-bar form {
-  display: flex;
-  flex: 1 1 120px;
-  gap: 4px;
-  min-width: 0;
-}
-
-.macro-bar form .field {
-  flex: 1;
-}
-
-.macro-empty {
-  flex: 1;
-  margin: 0;
-  align-content: center;
-  font-size: 40px;
-  font-weight: 900;
-  font-stretch: 122%;
-  letter-spacing: -0.02em;
 }
 
 /* Time runs to the right. */
@@ -2911,18 +2196,9 @@ button:disabled {
     flex-shrink: 0;
   }
 
-  .swatches {
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    grid-auto-rows: 32px;
-  }
-
   .keys {
     grid-template-columns: 320px minmax(0, 1fr);
     gap: 24px;
-  }
-
-  .assign-now strong {
-    font-size: 36px;
   }
 
   .assign .button {
@@ -2930,10 +2206,6 @@ button:disabled {
   }
 
   /* More groups than fit, so the row fades out rather than stop mid-word. */
-  .chips {
-    padding-right: 32px;
-    mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
-  }
 
   .macro {
     grid-template-columns: minmax(0, 1fr) 356px;
@@ -2956,38 +2228,9 @@ button:disabled {
     padding-bottom: 14px;
   }
 
-  .readout {
-    padding-top: 60px;
-  }
-
   .save-bar {
     bottom: 5px;
     padding: 3px;
-  }
-
-  .assign-now {
-    margin-bottom: 12px;
-  }
-
-  .macro-edit {
-    gap: 6px;
-  }
-
-  .tiles-big .tile b {
-    font-size: 13px;
-    font-stretch: 92%;
-  }
-
-  .tiles-big .tile > span {
-    padding-left: 4px;
-  }
-
-  .tiles-big .more {
-    width: 26px;
-  }
-
-  .tiles-big .owned .tile > span {
-    padding-right: 26px;
   }
 
   .paint-tools > div {
@@ -3013,23 +2256,6 @@ button:disabled {
     height: 22px;
     scale: 0.75;
   }
-
-  .strip-stage {
-    inset: 66px var(--gutter) 52px auto;
-  }
-
-  .strip-stage .word span {
-    font-size: min(4.6vw, 6.4vh);
-  }
-
-  .strip-stage .tune {
-    height: 116px;
-    margin-top: 14px;
-  }
-
-  .strip-stage .inks {
-    height: 52px;
-  }
 }
 
 @media (max-width: 860px) {
@@ -3050,10 +2276,6 @@ button:disabled {
     transition: background-color 0.5s;
   }
 
-  .readout {
-    display: none;
-  }
-
   .header {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px;
@@ -3064,11 +2286,6 @@ button:disabled {
     grid-row: 1;
     grid-column: 1;
     justify-self: start;
-  }
-
-  .header-start {
-    grid-column: 2;
-    gap: 4px;
   }
 
   .keyboard-button svg {
@@ -3088,24 +2305,11 @@ button:disabled {
     width: 34px;
   }
 
-  .tabs {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-    margin: 0 -10px;
-  }
-
-  .tabs button {
-    padding: 0 10px;
-    font-size: 16px;
-    font-stretch: 104%;
-  }
-
   .keyboard-menu {
     inset: 56px auto auto var(--gutter);
   }
 
-  .models,
-  .colorways {
+  .models {
     grid-template-columns: repeat(3, 1fr);
   }
 
@@ -3158,14 +2362,6 @@ button:disabled {
     font-size: 27px;
   }
 
-  .strip-lights .word span {
-    font-size: 38px;
-  }
-
-  .strip-lights .tune {
-    margin-top: 20px;
-  }
-
   .save-bar {
     position: fixed;
     right: 12px;
@@ -3215,28 +2411,8 @@ button:disabled {
   }
 
   .scenes section:first-child,
-  .scenes section:last-child,
-  .tiles-wide {
+  .scenes section:last-child {
     --cols: 2;
-  }
-
-  .tiles-big {
-    overflow: visible;
-  }
-
-  .tiles-wide .lead {
-    grid-column: 1 / -1;
-    margin: 12px 0 0;
-  }
-
-  .action-group {
-    /* Clear of the keyboard, which stays put. */
-    scroll-margin-top: 312px;
-  }
-
-  .macro-bar form {
-    flex-basis: 100%;
-    order: 1;
   }
 
   .waits {
@@ -3287,19 +2463,6 @@ button:disabled {
     translate: none;
   }
 
-  .tune {
-    gap: 22px;
-  }
-
-  .inks {
-    flex: none;
-    height: 90px;
-  }
-
-  .spectrum-field {
-    min-height: 190px;
-  }
-
   .patches {
     height: 250px;
   }
@@ -3317,17 +2480,8 @@ button:disabled {
     flex-wrap: wrap;
   }
 
-  .action-group {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .catalogue-list,
   .log {
     max-height: none;
-  }
-
-  .macro-bar {
-    flex-wrap: wrap;
   }
 
   .log li {

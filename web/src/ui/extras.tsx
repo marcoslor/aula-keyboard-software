@@ -2,16 +2,32 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { CODE_BADGE_MODE, CODE_BATTERY } from '@/lib/actions';
+import { CODE_BADGE_MODE, CODE_BATTERY, LAYERS } from '@/lib/actions';
 import type { RGB } from '@/lib/hid/protocol';
 import { useStore } from '@/state/store';
-import { rgbToHex } from '@/ui/color';
-import { Button } from '@/ui/controls';
-import { Shortcut } from '@/ui/LightPanel';
-import { canPopOut, popOut } from '@/ui/Mini';
-import { PaintTools } from '@/ui/PaintTools';
-import { toScreen, useTone } from '@/ui/tone';
+import { keyName } from './Board';
+import { rgbToHex } from './color';
+import { Button } from './controls';
+import { canPopOut, popOut } from './Mini';
+import { PaintTools } from './PaintTools';
+import { toScreen, useTone } from './tone';
 import { Ribbons } from './parts';
+
+/** Which key does something, wherever it was put. */
+function Shortcut({ code, does }: { code: number; does: string }) {
+  const { draft } = useStore();
+  for (const { id, name } of LAYERS) {
+    const key = [...draft.layers[id]].find(([, c]) => c === code)?.[0];
+    if (key !== undefined) {
+      return (
+        <>
+          <strong>{id ? `${name} + ${keyName(draft.model, key)}` : keyName(draft.model, key)}</strong> {does}
+        </>
+      );
+    }
+  }
+  return <>no key {does}: add one in Keys</>;
+}
 
 /** How many of the colours on the board are at hand. */
 const AT_HAND = 6;

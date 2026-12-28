@@ -3,9 +3,11 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { clamp, type RGB } from '@/lib/hid/protocol';
 import { MODES, useStore, type Zone } from '@/state/store';
-import { fromHsv, rgbToHex, toHsv } from '@/ui/color';
-import { useCalm } from '@/ui/hooks';
-import { useTry } from '@/ui/trying';
+import { fromHsv, rgbToHex, toHsv } from './color';
+import { HexInput } from './controls';
+import { useCalm } from './hooks';
+import { colorTried } from './MatchOffer';
+import { useTry } from './trying';
 import { CELL, bayer } from './dither';
 import type { Choice, Dial, Ink, LampId } from './lamps';
 import { ease, onFrame, pointer, rings } from './motion';
@@ -191,7 +193,11 @@ const HUES = Array.from({ length: 13 }, (_, i) => fromHsv((i / 12) % 1, 1, 1));
 const css = rgbToHex;
 
 /** The colours in a row, and two ribbons for the one in hand: which hue, and how pale. */
-export function Ribbons({ ink, done }: { ink: Ink; done(): void }) {
+export function Ribbons({ ink, done: after }: { ink: Ink; done(): void }) {
+  const done = () => {
+    colorTried();
+    after();
+  };
   const now = ink.active === null ? undefined : ink.slots[ink.active];
   const [h, s] = toHsv(now ?? [255, 0, 0]);
   // White has no hue, so taking one means wanting colour.
@@ -213,7 +219,7 @@ export function Ribbons({ ink, done }: { ink: Ink; done(): void }) {
           </button>
         )}
         {ink.slots.map((c, i) => (
-          <button key={i} type="button" aria-label={css(c)} aria-pressed={i === ink.active} style={{ background: css(c) }} onClick={() => ink.pick(i)} />
+          <button key={i} type="button" aria-label={css(c)} aria-pressed={i === ink.active} style={{ background: css(c) }} onClick={() => (colorTried(), ink.pick(i))} />
         ))}
       </div>
       {ink.mix && now && (
@@ -224,6 +230,7 @@ export function Ribbons({ ink, done }: { ink: Ink; done(): void }) {
           <div className="ribbon" role="slider" tabIndex={0} aria-label="Paleness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1 - s) * 100)} style={{ '--x': 1 - s, '--c': css(now) } as CSSProperties} onKeyDown={nudge(1 / 20, (by) => ink.mix!(fromHsv(h, clamp(s - by, 0, 1), 1)))} {...pale}>
             <Blend of={[0, 0.25, 0.5, 0.75, 1].map((p) => fromHsv(h, 1 - p, 1))} />
           </div>
+          <HexInput value={now} onChange={(c) => (ink.mix!(c), done())} />
         </>
       )}
     </div>

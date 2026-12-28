@@ -8,10 +8,10 @@ import { paintsOf } from '@/lib/paints';
 import { SHOWS, ShowSim, showName } from '@/lib/shows';
 import { editConfig, lookOf, withLook, type Draft } from '@/state/draft';
 import { levelsOf, lookName, paintIn, shining, useStore, type Live } from '@/state/store';
-import { StripLight, TinyEffect, TinyPaint, TinyShow } from '@/ui/Preview';
-import { useScenes } from '@/ui/scenes';
-import { lightingOf } from '@/ui/selectors';
-import { toLevels, toScreen, useTone } from '@/ui/tone';
+import { StripLight, TinyEffect, TinyPaint, TinyShow } from './Preview';
+import { useScenes } from './scenes';
+import { lightingOf } from './selectors';
+import { toLevels, toScreen, useTone } from './tone';
 import { GaugeBody, LiveBody, PaintBody } from './extras';
 import type { Own } from './Row';
 

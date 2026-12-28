@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Swipes } from '@/poc/lab/swipe';
+import { Swipes } from '@/ui/swipe';
 
 /** Fingers speed up and let go, and then it coasts: a picture every 16 ms, as macOS sends them. */
 const swipe = (top: number, way = 1, coast = 70): number[] => [...[0.15, 0.4, 0.75, 1, 1, 0.95].map((v) => v * top), ...Array.from({ length: coast }, (_, i) => top * 0.92 * Math.exp(-i / 14))].map((v) => way * Math.max(1, Math.round(v)));

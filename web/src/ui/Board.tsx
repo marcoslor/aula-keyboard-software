@@ -14,7 +14,6 @@ import { NO_KEYS, isPainting, useStore, type Mode, type Zone } from '@/state/sto
 import { useCalm } from './hooks';
 import { MATCH_STEPS, openStep } from './MatchPanel';
 import { paintKey, pickKey, underBrush } from './paint';
-import { anchorTo } from './anchor';
 import { layerLabels, lightingOf } from './selectors';
 import { useTone } from './tone';
 
@@ -81,7 +80,6 @@ const events: Omit<SceneEvents, 'onHover' | 'onPartHover'> = {
     if (to !== null) s.edit((d) => swapKeys(d, s.layer, from, to));
     s.set({ trying: null, hinted: NO_KEYS, selection: new Set(to === null ? [] : [to]) });
   },
-  onAnchor: anchorTo,
   onPart(part) {
     const s = useStore.getState();
     // In Paint a click on a key means that key.

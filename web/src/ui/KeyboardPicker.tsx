@@ -4,15 +4,40 @@ import { useEffect, useRef } from 'react';
 import { COLORWAYS, colorwaysOf } from '@/lib/colorways';
 import { MODELS } from '@/lib/models';
 import { useStore } from '@/state/store';
-import { BoardShape } from '@/ui/BoardShape';
-import { Swipes } from '../swipe';
-import { choose, useThere } from './state';
+import { BoardShape } from './BoardShape';
+import { Icon } from './Icon';
+import { Swipes } from './swipe';
+import { choose, closePicker, useThere } from './picking';
 
 /** How far to drag the keyboard for the next one, in pixels. */
 const DRAG = 90;
 
+/** What else has to do with the keyboard, and the way out. */
+function Ends({ linked }: { linked: boolean }) {
+  const { device, connect, room } = useStore();
+  const lights = room === 'dim' ? 'Turn the room lights on' : 'Turn the room lights off';
+  return (
+    <div className="ends">
+      {linked && (
+        <button type="button" disabled={device.status === 'writing'} onClick={() => void connect()}>
+          Connect another way
+        </button>
+      )}
+      <button type="button" className="icon" aria-label={lights} title={lights} onClick={() => useStore.setState({ room: room === 'dim' ? 'lit' : 'dim' })}>
+        <Icon name={room === 'dim' ? 'sun' : 'moon'} />
+      </button>
+      <button type="button" onClick={() => closePicker(false)}>
+        Cancel
+      </button>
+      <button type="button" className="done" onClick={() => closePicker(true)}>
+        Done
+      </button>
+    </div>
+  );
+}
+
 /** Only the keyboard, and swipes: sideways for its colour, up and down for another one. */
-export function Stage() {
+export function KeyboardPicker() {
   const { model, colorway } = useStore();
   const { models, linked } = useThere();
   const pad = useRef<HTMLDivElement>(null);
@@ -74,6 +99,22 @@ export function Stage() {
     return () => gone.abort();
   }, []);
 
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const was = document.activeElement;
+    box.current!.querySelector<HTMLElement>('.coats [aria-pressed=true]')?.focus({ preventScroll: true });
+    const out = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closePicker(false);
+    };
+    window.addEventListener('keydown', out);
+    return () => {
+      window.removeEventListener('keydown', out);
+      if (was instanceof HTMLElement) requestAnimationFrame(() => was.focus({ preventScroll: true }));
+    };
+  }, []);
+
   // Whatever is chosen comes to the middle.
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,7 +123,7 @@ export function Stage() {
   }, [model, colorway]);
 
   return (
-    <>
+    <div ref={box} className="picker" role="dialog" aria-label="Your keyboard">
       <div ref={pad} className="pad" />
       <div className="names" role="group" aria-label="Which keyboard">
         {linked ? (
@@ -105,6 +146,7 @@ export function Stage() {
           ))}
         </div>
       </div>
-    </>
+      <Ends linked={linked} />
+    </div>
   );
 }

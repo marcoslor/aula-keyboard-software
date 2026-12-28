@@ -4,11 +4,11 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject 
 import { EFFECT_PER_KEY } from '@/lib/hid/protocol';
 import { useStore } from '@/state/store';
 import type { View } from '@/scene/board-scene';
-import { lead } from '@/ui/Board';
-import { Icon } from '@/ui/Icon';
-import { MatchOffer } from '@/ui/MatchOffer';
-import { MatchPanel } from '@/ui/MatchPanel';
-import { Large } from '@/ui/Preview';
+import { lead } from './Board';
+import { Icon } from './Icon';
+import { MatchOffer } from './MatchOffer';
+import { MatchPanel } from './MatchPanel';
+import { Large } from './Preview';
 import { BoardList, BoardViews } from './BoardList';
 import { KeysList, Layers } from './KeysList';
 import { useLamps, type Choice, type Lamp, type LampId } from './lamps';
@@ -22,6 +22,9 @@ import { REST, Swipes } from './swipe';
 const GIVE = 0.4;
 /** Fingers on a trackpad spread by far fewer pixels than they swipe. */
 const PINCH = 7;
+
+/** Where the list fades out, in pixels, so an open entry stops short of it. */
+const EDGE = 36;
 
 /** What goes beside the keyboard for the section that's open. */
 export function List({ colors, stage }: { colors: readonly string[]; stage: RefObject<HTMLElement | null> }) {
@@ -210,8 +213,25 @@ function Entries({ lamp, colors }: { lamp: Lamp; colors: readonly string[] }) {
 
 /** What's chosen opens where it stands, with everything there is to set about it. */
 function Entry({ choice: c, lamp, colors }: { choice: Choice; lamp: Lamp; colors: readonly string[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(c.on);
+  // What opens near the end of the list comes into view, once it has its size.
+  useEffect(() => {
+    const opened = c.on && !was.current;
+    was.current = c.on;
+    if (!opened) return;
+    const later = setTimeout(() => {
+      const el = box.current?.closest('.list');
+      if (!el) return;
+      // Only the list. `scrollIntoView` would move the page around it too.
+      const [entry, list] = [box.current!.getBoundingClientRect(), el.getBoundingClientRect()];
+      const [over, under] = [list.top + EDGE - entry.top, entry.bottom - (list.bottom - EDGE)];
+      if (over > 0 || under > 0) el.scrollBy({ top: over > 0 ? -over : Math.min(under, -over), behavior: 'smooth' });
+    }, 300);
+    return () => clearTimeout(later);
+  }, [c.on]);
   return (
-    <div className="entry" data-on={c.on || undefined}>
+    <div ref={box} className="entry" data-on={c.on || undefined}>
       {c.on && <Room colors={colors} />}
       <Large value={c.on}>
         <OwnRow own={c.own} art={<Art art={c.art} parts={c.parts} />}>

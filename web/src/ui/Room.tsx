@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import { useStore } from '@/state/store';
-import { hexToRgb } from '@/ui/color';
-import { useCalm } from '@/ui/hooks';
+import { hexToRgb } from './color';
+import { useCalm } from './hooks';
 import { CELL } from './dither';
 import { RINGS, ease, onFrame, pointer, ring, rings } from './motion';
 

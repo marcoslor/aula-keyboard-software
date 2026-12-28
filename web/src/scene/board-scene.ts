@@ -16,7 +16,6 @@ import { Pace } from './pace';
 import { between, resample, rimOf, setMorph, type Rim } from './rim';
 import { CAP_Y, KEY, SMOKE, boardUniforms, groundShadowMaterial, lit, poolMaterial, shadowOf, spillMaterial, type CapUniforms } from './shading';
 
-export { slotSide } from './body';
 
 /** What the board turns to show. */
 export type View = 'light' | 'color' | 'work' | 'badge' | 'edge' | 'board';
@@ -104,8 +103,6 @@ export interface SceneEvents {
   /** While nothing is edited: the pointer is on another light, in CSS pixels from the canvas corner. */
   onPartHover(part: Part | null, at: [number, number]): void;
   onPart(part: Part): void;
-  /** Where the strip in view is now, each time the picture changes. */
-  onAnchor(at: [number, number]): void;
 }
 
 /** What lights up on its own. */
@@ -990,8 +987,6 @@ export class BoardScene {
     this.dirty = this.stripsDue = false;
     this.drawnAt = now;
     this.renderer.render(this.scene, this.camera);
-    const { view: at } = this.state!;
-    if (at === 'badge' || at === 'edge') this.events.onAnchor(this.onScreen(this.body.places[at].end));
   }
 
   /** Whether the lights go on changing by themselves. */

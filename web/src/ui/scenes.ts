@@ -6,7 +6,7 @@ import { loadDraft, lookOf, sceneDraft, type Draft } from '@/state/draft';
 import { useStore } from '@/state/store';
 import { useTone } from './tone';
 
-export interface AnyScene {
+interface AnyScene {
   id: string;
   name: string;
   draft: Draft;

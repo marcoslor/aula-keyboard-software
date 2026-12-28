@@ -3,11 +3,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { editConfig, loadDraft, saveDraft } from '@/state/draft';
 import { factoryReset, useStore, type BoardView } from '@/state/store';
-import { Colours, CopyLog, DEBOUNCE, Log, SLEEP, VIEWS, download, importProfile, sleepName } from '@/ui/BoardPanel';
-import { Button } from '@/ui/controls';
-import { Icon } from '@/ui/Icon';
-import { TinyEffect } from '@/ui/Preview';
-import { lightingOf } from '@/ui/selectors';
+import { Colours, CopyLog, DEBOUNCE, Log, SLEEP, VIEWS, download, importProfile, sleepName } from './BoardPages';
+import { Button } from './controls';
+import { Icon } from './Icon';
+import { TinyEffect } from './Preview';
+import { lightingOf } from './selectors';
 import { usePartsOf } from './lamps';
 import { Steps } from './parts';
 import { Art, OwnRow } from './Row';

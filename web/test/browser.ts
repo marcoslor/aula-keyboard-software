@@ -77,9 +77,20 @@ const save = async () => {
 
 await page.goto(site);
 await page.getByRole('button', { name: 'Connect keyboard', exact: true }).click();
-const mine = page.locator('[popovertarget=keyboard-menu]');
+const mine = page.locator('.keyboard-button[aria-haspopup=dialog]');
 await page.locator('.connect').waitFor({ state: 'detached' });
 check('connecting picks the right keyboard by itself', /^F87(,|$)/.test((await mine.innerText()).trim()));
+
+// Choosing a colour. The keyboard has said which one it is, so there's nothing else to choose.
+await mine.click();
+await page.getByRole('button', { name: 'Cool Black', exact: true }).click();
+await page.keyboard.press('Escape');
+const colour = async () => (await mine.getAttribute('title'))?.split('.')[0];
+const cancelled = await colour();
+await mine.click();
+await page.keyboard.press('ArrowRight');
+await page.getByRole('button', { name: 'Done', exact: true }).click();
+check(`its colour can be chosen, or left as it was: ${cancelled}, ${await colour()}`, cancelled === 'Salt White Blue' && (await colour()) === 'Cool Black');
 
 await page.getByRole('button', { name: 'Ripples', exact: true }).click();
 await save();
@@ -97,7 +108,7 @@ await page.getByRole('button', { name: 'Waterfall', exact: true }).click();
 pace = 45;
 await page.keyboard.press('ControlOrMeta+KeyS');
 await page.waitForTimeout(900);
-const locked = () => page.locator('.header').evaluate((e) => (e as HTMLElement).inert);
+const locked = () => page.locator('.frame').evaluate((e) => (e as HTMLElement).inert);
 check('nothing can be changed while it saves', await locked());
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-saving.png') });
 await page.locator('.save-bar[data-kind=done]').waitFor();
@@ -106,7 +117,7 @@ check('and after that everything is back', !(await locked()) && keyboard.effect 
 pace = 0;
 
 const flash = keyboard.flash.slice();
-await page.locator('.shelves').getByRole('button', { name: 'Live' }).click();
+await page.locator('.kinds').getByRole('button', { name: 'Live' }).click();
 await page.getByRole('button', { name: 'Reef', exact: true }).click();
 let blue = 0;
 await until(() => {
@@ -139,7 +150,7 @@ check('stopping closes the small window', (await mini).isClosed() || (await (awa
 check('stopping it clears them', await until(() => (keyboard.pass(1), keyboard.lit.size === 0), 2000));
 keyboard.pass(2500);
 check('and its own lighting comes back, with nothing stored', keyboard.lit.size > 80 && keyboard.effect === 16 && keyboard.flash.every((b, i) => b === flash[i]));
-await page.locator('.shelves').getByRole('button', { name: 'Effects' }).click();
+await page.locator('.kinds').getByRole('button', { name: 'Effects' }).click();
 await page.getByRole('button', { name: 'Ripples', exact: true }).click();
 await save();
 

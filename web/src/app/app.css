@@ -1,6 +1,6 @@
-.app.lab { grid-template-rows: minmax(0, 1fr); }
-.app.lab { display: grid; height: 100dvh; overflow: hidden; }
-.lab .stage { position: relative; height: auto; overflow: hidden; }
+.app.layout { grid-template-rows: minmax(0, 1fr); }
+.app.layout { display: grid; height: 100dvh; overflow: hidden; }
+.layout .stage { position: relative; height: auto; overflow: hidden; }
 .room { position: absolute; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
 
 /* ── Where things go ───────────────────────────────────────────────────
@@ -16,7 +16,7 @@
 .top { grid-area: top; display: flex; gap: 8px; justify-self: end; align-self: start; }
 .saves { position: absolute; bottom: 20px; height: 0; }
 .saves .save-bar { bottom: 0; }
-.lab .keyboard-menu:not(.item-menu) { inset: 66px 28px auto auto; }
+.layout .keyboard-menu:not(.item-menu) { inset: 66px 28px auto auto; }
 
 .sections { grid-area: sections; display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 30px; }
 .sections button { padding: 3px 0; font-size: 26px; font-weight: 850; font-stretch: 116%; line-height: 1.15; color: var(--soft); }
@@ -62,8 +62,8 @@
   .frame { padding: 10px 14px 0; }
   .lamps { grid-auto-columns: auto; gap: 0; }
   .lamps button { padding: 7px 8px; white-space: nowrap; }
-  .lab .keyboard-menu:not(.item-menu) { inset: 60px 14px auto auto; }
-  .lab .profile { display: block; }
+  .layout .keyboard-menu:not(.item-menu) { inset: 60px 14px auto auto; }
+  .layout .profile { display: block; }
 }
 
 /* ── The list ── */
@@ -112,7 +112,6 @@
 /* ── Scenes, and one light after the other ── */
 .list { position: relative; }
 .list section + section { padding-top: 44px; }
-.frame .lamp-name { margin: 0 14px 8px; font-size: 26px; font-weight: 850; font-stretch: 112%; line-height: 1.2; }
 .row:has(.tiny) { min-height: 54px; }
 .row:has(.scene-art) { min-height: 70px; }
 .scene-art { display: grid; grid-template-columns: 10px auto 10px; gap: 4px; align-items: center; }
@@ -127,7 +126,7 @@
 .parts button { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; min-height: 34px; padding: 0 14px; font-size: 15px; }
 .parts button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 /* Close up, the board runs off the window, and the names get a blur behind them, as big as they are. */
-.lab .board { mask-image: none; }
+.layout .board { mask-image: none; }
 .frame { isolation: isolate; }
 .sections { anchor-name: --names; }
 .lamps > :last-child { anchor-name: --last-name; }
@@ -156,20 +155,20 @@
 .entries > .add { font-size: 17px; font-weight: 700; }
 .lamps .add { gap: 8px; font-size: 15px; color: var(--soft); }
 .lamps .add:hover { color: var(--ink); }
-.lab .own-row > .row { padding-right: 46px; }
-.lab .entry .row:has(.scene-art) { min-height: 70px; }
-.lab .entry[data-on] .row:has(.tiny) { min-height: 96px; }
-.lab .entry[data-on] .row:has(.scene-art) { min-height: 112px; }
+.layout .own-row > .row { padding-right: 46px; }
+.layout .entry .row:has(.scene-art) { min-height: 70px; }
+.layout .entry[data-on] .row:has(.tiny) { min-height: 96px; }
+.layout .entry[data-on] .row:has(.scene-art) { min-height: 112px; }
 .entry[data-on] .row:has(.tiny) > span:first-child { white-space: normal; overflow-wrap: anywhere; line-height: 1.12; }
-.lab .entry[data-on] .own-row .row { font-size: 21px; }
-.lab .row > .scene-art, .lab .row > .dots { margin-left: 12px; flex: none; }
+.layout .entry[data-on] .own-row .row { font-size: 21px; }
+.layout .row > .scene-art, .layout .row > .dots { margin-left: 12px; flex: none; }
 .entries > .own-row { border-radius: 14px; }
 .entries > .own-row:has(> [aria-pressed='true']) { background: var(--well); }
-.lab .list :where(.row, .button):focus-visible { outline-offset: -3px; }
-.lab .entries > .note { margin: 2px 14px 14px; }
-.lab .own-row > .more { position: absolute; top: 50%; right: 6px; width: 34px; translate: 0 -50%; }
-.lab .own-row > .row[aria-pressed='true'] + .more, .lab .naming { color: var(--ink); }
-.lab .own-row .name-field { height: 34px; margin-right: 12px; font-size: 18px; }
+.layout .list :where(.row, .button):focus-visible { outline-offset: -3px; }
+.layout .entries > .note { margin: 2px 14px 14px; }
+.layout .own-row > .more { position: absolute; top: 50%; right: 6px; width: 34px; translate: 0 -50%; }
+.layout .own-row > .row[aria-pressed='true'] + .more, .layout .naming { color: var(--ink); }
+.layout .own-row .name-field { height: 34px; margin-right: 12px; font-size: 18px; }
 .row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row small { overflow: hidden; margin-left: 12px; font-size: 14px; font-weight: 550; font-stretch: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .lamps .own-row > button:first-child { width: 100%; padding-right: 40px; }
@@ -187,40 +186,40 @@
 .now strong { font-size: 44px; font-weight: 900; font-stretch: 122%; letter-spacing: -0.02em; line-height: 1; overflow-wrap: anywhere; }
 .now .steps strong { font-size: inherit; font-stretch: 100%; letter-spacing: 0; line-height: inherit; }
 .now > p:first-child span { font-size: 19px; }
-.lab .pane .note { margin: 0 14px; }
-.lab .now .note { margin: 0; }
-.lab .button { border-radius: var(--round); }
-.lab :where(.pane, .entry-body) .button { padding: 0 12px; background: var(--well); }
-.lab :where(.pane, .entry-body) .button:is(.button-main, [data-on]):not(:disabled) { background: var(--ink); }
-.lab :where(.pane, .entry-body) .button-main[data-on] { background: #d3202f; }
-.lab .entry-body .button { background: color-mix(in oklab, var(--field) 50%, var(--well)); }
-.lab .pane .search { width: auto; margin: 0 14px; height: 40px; }
-.lab .pane .actions { padding: 2px 12px 14px; }
-.lab .pane .actions button { height: 36px; padding: 0 11px; background: color-mix(in oklab, var(--field) 55%, var(--well)); }
-.lab .pane .actions button:hover:not(:disabled, [aria-pressed='true']) { background: color-mix(in oklab, var(--well) 74%, var(--ink)); }
-.lab .pane .actions button[aria-pressed='true'] { background: var(--ink); }
+.layout .pane .note { margin: 0 14px; }
+.layout .now .note { margin: 0; }
+.layout .button { border-radius: var(--round); }
+.layout :where(.pane, .entry-body) .button { padding: 0 12px; background: var(--well); }
+.layout :where(.pane, .entry-body) .button:is(.button-main, [data-on]):not(:disabled) { background: var(--ink); }
+.layout :where(.pane, .entry-body) .button-main[data-on] { background: #d3202f; }
+.layout .entry-body .button { background: color-mix(in oklab, var(--field) 50%, var(--well)); }
+.layout .pane .search { width: auto; margin: 0 14px; height: 40px; }
+.layout .pane .actions { padding: 2px 12px 14px; }
+.layout .pane .actions button { height: 36px; padding: 0 11px; background: color-mix(in oklab, var(--field) 55%, var(--well)); }
+.layout .pane .actions button:hover:not(:disabled, [aria-pressed='true']) { background: color-mix(in oklab, var(--well) 74%, var(--ink)); }
+.layout .pane .actions button[aria-pressed='true'] { background: var(--ink); }
 .typed { display: flex; gap: 6px; }
 .typed .field { flex: 1; }
-.lab .trigger { margin: 0; padding: 0 14px; overflow: visible; }
-.lab .trigger h2, .presses h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--soft); }
-.lab .trigger .pick { flex-wrap: wrap; }
-.lab .trigger .pick button { padding: 0 10px; }
-.lab .trigger .pick button[aria-pressed='true'], .lab .colours .pick button[aria-pressed='true'], .lab .chip { background: var(--ink); }
-.lab .put, .lab .repeat { flex-wrap: wrap; }
+.layout .trigger { margin: 0; padding: 0 14px; overflow: visible; }
+.layout .trigger h2, .presses h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--soft); }
+.layout .trigger .pick { flex-wrap: wrap; }
+.layout .trigger .pick button { padding: 0 10px; }
+.layout .trigger .pick button[aria-pressed='true'], .layout .colours .pick button[aria-pressed='true'], .layout .chip { background: var(--ink); }
+.layout .put, .layout .repeat { flex-wrap: wrap; }
 .presses h2 { display: flex; justify-content: space-between; margin: 0 14px 6px; }
 .presses .row { min-height: 38px; font-size: 18px; }
 .press-body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 2px 14px 14px; }
 .press-body label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .press-body .field { width: 76px; background: color-mix(in oklab, var(--field) 55%, var(--well)); }
 .board-settings { display: grid; gap: 34px; padding: 0 14px; }
-.lab .board-settings .note { margin: 10px 0 0; }
-.lab .colours { display: grid; grid-template: none / minmax(0, 1fr); gap: 30px; padding: 0 14px; }
-.lab .pane .welcome h2 { max-width: none; margin: 0; font-size: 32px; font-weight: 900; font-stretch: 116%; line-height: 1.08; }
-.lab .colours .own-tabs { flex-direction: column; align-items: stretch; }
-.lab .colours .own-tabs button[aria-pressed] { justify-content: flex-start; }
+.layout .board-settings .note { margin: 10px 0 0; }
+.layout .colours { display: grid; grid-template: none / minmax(0, 1fr); gap: 30px; padding: 0 14px; }
+.layout .pane .welcome h2 { max-width: none; margin: 0; font-size: 32px; font-weight: 900; font-stretch: 116%; line-height: 1.08; }
+.layout .colours .own-tabs { flex-direction: column; align-items: stretch; }
+.layout .colours .own-tabs button[aria-pressed] { justify-content: flex-start; }
 .pane[data-view='log'] > .button { align-self: flex-start; margin: 0 14px; }
-.lab .log { padding: 0 14px; overflow: visible; }
-.lab .log li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 6px 0; }
+.layout .log { padding: 0 14px; overflow: visible; }
+.layout .log li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 6px 0; }
 
 /* Colour match */
 .matching .panel { display: grid; grid-template-rows: none; gap: 24px; padding: 0 14px; }
@@ -234,19 +233,19 @@
 
 /* ── What some lights need besides ── */
 .paint-body, .live-body { display: grid; gap: 14px; align-content: start; }
-.lab .paint-tools { display: grid; gap: 10px; }
-.lab .paint-tools > div, .lab .paint-tools > div:first-child, .lab .paint-tools > div:last-child { position: static; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; background: none; translate: none; }
-.lab .paint-tools > div:first-child > button { width: 44px; height: 40px; }
-.lab .paint-tools button { justify-items: center; text-align: center; border-radius: 8px; }
-.lab .paint-tools > div:last-child button { padding: 0 9px; background: color-mix(in oklab, var(--field) 50%, var(--well)); }
-.lab .paint-tools button:hover { background: color-mix(in oklab, var(--well) 60%, var(--ink)); }
-.lab .paint-tools > div:first-child > button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
-.lab .brush-size { display: flex; align-items: center; gap: 0; margin: 0 0 0 auto; padding: 0; border: 0; }
-.lab .live-body .note, .lab .entry-body > .note { margin: 0; }
+.layout .paint-tools { display: grid; gap: 10px; }
+.layout .paint-tools > div, .layout .paint-tools > div:first-child, .layout .paint-tools > div:last-child { position: static; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; background: none; translate: none; }
+.layout .paint-tools > div:first-child > button { width: 44px; height: 40px; }
+.layout .paint-tools button { justify-items: center; text-align: center; border-radius: 8px; }
+.layout .paint-tools > div:last-child button { padding: 0 9px; background: color-mix(in oklab, var(--field) 50%, var(--well)); }
+.layout .paint-tools button:hover { background: color-mix(in oklab, var(--well) 60%, var(--ink)); }
+.layout .paint-tools > div:first-child > button[aria-pressed='true'] { background: var(--ink); color: var(--field); }
+.layout .brush-size { display: flex; align-items: center; gap: 0; margin: 0 0 0 auto; padding: 0; border: 0; }
+.layout .live-body .note, .layout .entry-body > .note { margin: 0; }
 .live-body .field { width: 100%; background: color-mix(in oklab, var(--field) 50%, var(--well)); }
-.lab .entry-body > div:first-child:empty { display: none; }
-.lab .offer { flex-wrap: wrap; margin: 0; }
-@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .lab .coffee { right: auto; left: 236px; top: 24px; } }
+.layout .entry-body > div:first-child:empty { display: none; }
+.layout .offer { flex-wrap: wrap; margin: 0; }
+@media (min-width: 1241px) and (min-aspect-ratio: 1/1) { .layout .coffee { right: auto; left: 236px; top: 24px; } }
 @media (max-aspect-ratio: 1/1), (max-width: 760px) {
   .lamps:has(.own-row), .lamps:has(> .add) { grid-auto-columns: auto; overflow-x: auto; scrollbar-width: none; }
   .lamps button { white-space: nowrap; }
@@ -254,17 +253,17 @@
 
 /* Menus open under their own button. */
 @supports (position-area: bottom) {
-  .lab .keyboard-menu:not(.item-menu) { inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-inline; margin: 8px 0; max-width: calc(100vw - 28px); }
+  .layout .keyboard-menu:not(.item-menu) { inset: auto; position-area: bottom span-left; position-try-fallbacks: flip-inline; margin: 8px 0; max-width: calc(100vw - 28px); }
 }
-.lab .row { min-width: 0; }
-.lab .own-row { grid-template-columns: minmax(0, 1fr); }
-.lab .pane .entries > .note { grid-column: 1 / -1; margin: 2px 14px 14px; }
+.layout .row { min-width: 0; }
+.layout .own-row { grid-template-columns: minmax(0, 1fr); }
+.layout .pane .entries > .note { grid-column: 1 / -1; margin: 2px 14px 14px; }
 @media (max-width: 480px) {
   .top { gap: 6px; }
-  .lab .top .history > button { width: 32px; }
-  .lab .top .keyboard-button { padding: 0 10px; }
-  .lab .top:has(.connect) .caps { display: none; }
-  .lab .top .connect { padding: 0 11px; font-stretch: 100%; }
+  .layout .top .history > button { width: 32px; }
+  .layout .top .keyboard-button { padding: 0 10px; }
+  .layout .top:has(.connect) .caps { display: none; }
+  .layout .top .connect { padding: 0 11px; font-stretch: 100%; }
 }
 
 /* ── Kinds of light for the keys ── */
@@ -274,97 +273,40 @@
 .kinds button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 @media (max-width: 760px) { .lamps[aria-label="Lights"] > .add { display: none; } }
 
-/* ── Choosing a keyboard, four ways ────────────────────────────────── */
-.trying { position: absolute; z-index: 5; bottom: 18px; left: 28px; display: flex; align-items: center; height: 40px; border-radius: 10px; background: var(--ink); color: var(--field); font-size: 14px; font-weight: 700; }
-.trying span { min-width: 72px; text-align: center; }
-.trying button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: inherit; }
-.trying button:last-child { rotate: 180deg; }
-
-.frame, .lab .saves { transition: opacity 0.25s; }
-.lab[data-picking]:not([data-picking='list']) :is(.frame, .saves, .coffee) { opacity: 0; }
-.lab[data-picking='wall'] .board { opacity: 0; scale: 0.9; }
-.lab .board { transition: opacity 0.3s, scale 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
-.lab[data-picking='stage'] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 110px 6vw 210px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
-.lab[data-picking='bands'] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 120px 12vw 150px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
-.lab[data-picking='bands'] .room { opacity: 0; }
+/* ── Choosing a keyboard ─────────────────────────────────────────────
+ * Everything else leaves, and the keyboard gets the room.
+ */
+.frame, .layout .saves { transition: opacity 0.25s; }
+.layout[data-picking] :is(.frame, .saves, .coffee) { opacity: 0; }
+.layout[data-picking] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 110px 6vw 210px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
 
 .picker { position: absolute; inset: 0; animation: picker-in 0.3s; }
 @keyframes picker-in { from { opacity: 0; } }
 .picker button { border: 0; background: none; color: inherit; }
-.ends { position: absolute; right: 28px; bottom: 18px; display: flex; gap: 8px; }
-.ends button { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
-.ends .icon { display: grid; place-items: center; width: 40px; padding: 0; }
-.ends .done { background: var(--ink); color: var(--field); }
-.pick-name { margin: 0; font-size: 26px; font-weight: 700; font-stretch: 108%; line-height: 1.15; }
-.pick-name strong { margin-right: 8px; font-weight: 900; font-stretch: 116%; }
-
-.picker[data-kind='wall'] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 26px; padding: 22px 28px 84px; }
-.wall { min-height: 0; margin: -20px; padding: 20px; overflow: auto; scrollbar-width: none; }
-.wall { container-type: size; }
-.wall > div { position: relative; }
-.wall h2 { position: absolute; display: flex; align-items: center; margin: 0; font-weight: 900; font-stretch: 112%; line-height: 1; white-space: nowrap; pointer-events: none; }
-.wall button { position: absolute; display: block; padding: 0; border-radius: 6px; transition: scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.wall .board-shape { width: 100%; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.28)); }
-.wall button:is(:hover, :focus-visible) { z-index: 2; scale: 1.75; }
-.wall button[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 4px; }
-
 .pad { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .pad:active { cursor: grabbing; }
-.names { position: absolute; top: 20px; padding-bottom: 8px; left: 50%; display: flex; gap: 4px clamp(14px, 2vw, 30px); translate: -50%; max-width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none; font-size: 26px; font-weight: 850; font-stretch: 112%; white-space: nowrap; }
+
+.names { position: absolute; top: 20px; left: 50%; display: flex; gap: 4px clamp(14px, 2vw, 30px); max-width: calc(100vw - 28px); padding-bottom: 8px; translate: -50%; overflow-x: auto; scrollbar-width: none; font-size: 26px; font-weight: 850; font-stretch: 112%; white-space: nowrap; }
 .names button { padding: 4px 0; color: var(--soft); }
 .names button:hover, .names button[aria-pressed='true'] { color: var(--ink); }
 .names button[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; }
+
 .under { position: absolute; inset: auto 0 78px; display: grid; justify-items: center; gap: 14px; pointer-events: none; }
+.pick-name { margin: 0; font-size: 26px; font-weight: 700; font-stretch: 108%; line-height: 1.15; }
 .coats { position: relative; display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 10px 28px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 .coats button { flex: none; width: 92px; padding: 0; transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
 .coats button[aria-pressed='true'] { width: 150px; }
 .coats .board-shape { width: 100%; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.3)); }
 
-/* The keyboard is over its room, and under what's pointed at. */
-.picker[data-kind='bands'] { z-index: 0; }
-.lab[data-picking='bands'] .stage { isolation: isolate; }
-.lab[data-picking='bands'] .board { position: relative; z-index: 1; pointer-events: none; }
-.bands-room { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
-.bands-box { position: absolute; inset: 0; overflow: hidden; }
-.bands { position: absolute; inset: 0; display: flex; }
-.bands button { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; min-width: 0; padding: 0 8px 84px; text-align: center; }
-.bands span { font-size: 15px; font-weight: 700; line-height: 1.2; }
-.bands [aria-pressed='true'] span { font-size: 24px; font-weight: 850; font-stretch: 108%; line-height: 1.1; }
-.bands button:focus-visible { outline-offset: -6px; }
-.picker[data-kind='bands'] .names { gap: 2px; padding: 4px; border-radius: 12px; background: var(--field); font-size: 16px; font-weight: 700; font-stretch: 100%; }
-.picker[data-kind='bands'] .names :is(button, strong) { padding: 7px 12px; border-radius: 9px; color: var(--ink); }
-.picker[data-kind='bands'] .names button[aria-pressed='true'] { background: var(--ink); color: var(--field); text-decoration: none; }
-
-.lab .picking .list { padding-bottom: 96px; }
-.lab .picking .ends { position: static; justify-content: flex-end; padding: 8px 0 18px; }
-.lab .picking .entry .row { min-height: 62px; }
-.lab .picking .entry[data-on] .row { min-height: 96px; }
-.mine { flex: none; transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
-.mine .board-shape { width: 100%; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3)); }
-.lab .coats-body { display: grid; grid-template-columns: 1fr; gap: 12px; }
-.coats-body p { margin: 0; font-size: 17px; font-weight: 700; }
-.coat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.coat-grid button { padding: 0; border-radius: 5px; }
-.coat-grid .board-shape { width: 100%; }
-.coat-grid button[aria-pressed='true'] { outline: 3px solid var(--ink); outline-offset: 4px; }
+.ends { position: absolute; right: 28px; bottom: 18px; display: flex; gap: 8px; }
+.ends button { height: 40px; padding: 0 16px; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.ends .icon { display: grid; place-items: center; width: 40px; padding: 0; }
+.ends .done { background: var(--ink); color: var(--field); }
 
 @media (max-width: 760px) {
-  .trying { left: 14px; bottom: 12px; }
-  .trying span { min-width: 58px; }
-  .ends { right: 14px; bottom: 12px; gap: 6px; }
-  .ends button { padding: 0 12px; }
-  .names { left: 0; translate: none; padding: 0 14px; font-size: 22px; }
-  .picker[data-kind='bands'] .names { left: 14px; }
-  .picker[data-kind='wall'] { padding: 16px 14px 70px; gap: 14px; }
+  .names { left: 0; max-width: 100%; padding: 0 14px 8px; translate: none; font-size: 22px; }
   .pick-name { font-size: 20px; }
+  .ends { right: 14px; bottom: 12px; gap: 6px; }
 }
-@media (max-width: 860px) {
-  /* Side by side they'd be too narrow for a name, so they lie under the keyboard. */
-  .bands-box { inset: 250px 0 66px; }
-  .bands { flex-direction: column; }
-  .bands button { align-items: center; justify-content: flex-start; padding: 0 18px; text-align: left; }
-  .bands [aria-pressed='true'] span { font-size: 21px; }
-  .lab[data-picking='bands'] .room { opacity: 1; }
-  .lab[data-picking='bands'] .slot { inset: 74px 16px auto; height: 160px; }
-}
-.lab .contents { display: contents; }
+
+.ribbons .hex { background: color-mix(in oklab, var(--field) 50%, var(--well)); }

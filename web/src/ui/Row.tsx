@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Owned, type MenuItem } from '@/ui/Owned';
+import { Owned, type MenuItem } from './Owned';
 import type { Part } from './lamps';
 import { Dots } from './parts';
 
