@@ -894,6 +894,8 @@ export class BoardScene {
       this.print(this.printing);
     }
     this.renderer.shadowMap.needsUpdate = true;
+    // The camera has to follow the new size, even when the view itself stays.
+    this.dirty = true;
     if (last) this.settle();
     return true;
   }

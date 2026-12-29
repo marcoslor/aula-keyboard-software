@@ -278,7 +278,7 @@
  */
 .frame, .layout .saves { transition: opacity 0.25s; }
 .layout[data-picking] :is(.frame, .saves, .coffee) { opacity: 0; }
-.layout[data-picking] .slot { grid-area: auto; position: absolute; place-self: stretch; inset: 110px 6vw 210px; width: auto; height: auto; max-width: none; max-height: none; translate: none; }
+.layout[data-picking] .slot { grid-area: auto; position: absolute; place-self: center; inset: 110px 6vw 210px; width: calc(100% - 12vw); height: calc(100% - 320px); max-width: 1280px; max-height: 720px; translate: none; }
 
 .picker { position: absolute; inset: 0; animation: picker-in 0.3s; }
 @keyframes picker-in { from { opacity: 0; } }
