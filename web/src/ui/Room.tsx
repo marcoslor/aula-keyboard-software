@@ -10,10 +10,15 @@ import { RINGS, ease, onFrame, pointer, ring, rings } from './motion';
 const VERTEX = `#version 300 es
 in vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }`;
 
+/** The noise repeats after this many squares, a power of two, so the drift can start over and never gets too large to be exact. */
+const LOOP = 256;
+/** Squares a second: across and up for the large swells, then for the small ones. */
+const DRIFT = [0.11, -0.16, -0.21, 0.13];
+
 // One pixel for each cell. The page scales them up.
 const FRAGMENT = `#version 300 es
-precision highp float;
-uniform vec2 uSize; uniform float uCell, uTime, uGlow, uTurn; uniform bool uCorner, uTall; uniform vec4 uBoard;
+precision highp float; precision highp int;
+uniform vec2 uSize; uniform float uCell, uGlow, uTurn; uniform vec4 uDrift; uniform bool uCorner, uTall; uniform vec4 uBoard;
 uniform vec3 uColors[5], uBefore[5], uHalo; uniform vec4 uRings[${RINGS}]; uniform vec2 uFill;
 out vec4 color;
 
@@ -22,10 +27,18 @@ float bayer(ivec2 p) {
   for (int i = 0; i < 3; i++) { int x = (p.x >> i) & 1, y = (p.y >> i) & 1; v = v * 4 + ((x ^ y) * 2 + y); }
   return (float(v) + 0.5) / 64.0;
 }
-float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.11369)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 57.0); }
+// In whole numbers. With fractions, two squares can round the corner they share differently, and then their edge shows.
+float hash(ivec2 p) {
+  uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
+  uint n = (q.x ^ q.y) * 1597334673u;
+  n = (n ^ (n >> 15)) * 2246822519u;
+  return float(n >> 8) / 16777216.0;
+}
+float corner(ivec2 p) { return hash(p & ${LOOP - 1}); }
 float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  vec2 whole = floor(p), f = p - whole; f = f * f * (3.0 - 2.0 * f);
+  ivec2 i = ivec2(whole);
+  return mix(mix(corner(i), corner(i + ivec2(1, 0)), f.x), mix(corner(i + ivec2(0, 1)), corner(i + ivec2(1, 1)), f.x), f.y);
 }
 /** How much of the light gets to a place: it ends before the words begin. */
 float clearing(vec2 p) {
@@ -46,7 +59,7 @@ void main() {
   vec2 p = (vec2(cell) + 0.5) * uCell;
   float open = clearing(p);
   // Slow swells, and only where there's light.
-  float swell = noise(p / 170.0 + vec2(uTime * 0.11, -uTime * 0.16)) * 0.65 + noise(p / 62.0 + vec2(-uTime * 0.21, uTime * 0.13)) * 0.35;
+  float swell = noise(p / 170.0 + uDrift.xy) * 0.65 + noise(p / 62.0 + uDrift.zw) * 0.35;
   float v = light(p) * open * uGlow * (0.72 + 0.56 * swell) * 4.0;
   // It fills up while something is on its way to or from the keyboard.
   if (uFill.y > 0.0) {
@@ -66,7 +79,7 @@ void main() {
   v = min(v, mix(1.25, 4.0, open));
   int shade = int(clamp(floor(v + bayer(cell)), 0.0, 4.0));
   // New colours come in cell by cell, from the bottom up.
-  bool turned = uTurn >= 1.0 || uTurn * 1.5 > hash(vec2(cell)) * 0.5 + p.y / uSize.y;
+  bool turned = uTurn >= 1.0 || uTurn * 1.5 > hash(cell) * 0.5 + p.y / uSize.y;
   color = vec4(turned ? uColors[shade] : uBefore[shade], 1.0);
 }`;
 
@@ -192,7 +205,7 @@ export function Room({ colors, board, tall }: { colors: readonly string[]; board
       gl.viewport(0, 0, cols, rows);
       gl.uniform2f(at('uSize'), w, height);
       gl.uniform1f(at('uCell'), cell);
-      gl.uniform1f(at('uTime'), calm ? 0 : time / 1000);
+      gl.uniform4fv(at('uDrift'), DRIFT.map((v) => (calm ? 0 : ((v * time) / 1000) % LOOP)));
       gl.uniform1f(at('uGlow'), glow);
       gl.uniform1f(at('uTurn'), turn);
       gl.uniform2f(at('uFill'), fill.at, fill.on < 0.02 ? 0 : fill.on);
